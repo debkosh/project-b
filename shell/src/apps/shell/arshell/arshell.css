@@ -84,20 +84,6 @@
   text-overflow: ellipsis;
 }
 
-.arshell .toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--g-float-shadow);
-  font-size: 12px;
-  pointer-events: none;
-}
-
 /* A page in full screen, across the whole window, with nothing of Curve's round it. */
 .arshell .page-full {
   position: fixed;

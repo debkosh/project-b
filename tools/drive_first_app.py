@@ -4316,10 +4316,10 @@ def arshell_checks():
 
     # Copy Address, as the menu bar and its keys run it, with no click in the shell. Only the
     # desktop's own session reaches the Mac's clipboard, so check_clipboard.py reads it back.
-    app.js("window.toastSeen = ''; new MutationObserver(() => { const t = document.querySelector('.toast'); if (t) window.toastSeen = t.textContent; }).observe(document.body, {subtree: true, childList: true, characterData: true}), 1")
-    send({"t": "run", "text": "arshell.copyAddress"})
+    app.js("window.toastSeen = ''; new MutationObserver(() => { const t = document.querySelector('.ui-toast'); if (t?.textContent) window.toastSeen = t.textContent; }).observe(document.body, {subtree: true, childList: true, characterData: true}), 1")
+    send({"t": "run", "text": "tab.copyAddress"})
     told = app.wait("window.toastSeen", 10)
-    check("Copy Address says it copied", told == "Copied", told)
+    check("Copy Address says it copied", told == "Address copied", told)
 
     # New Space opens its dialog, which makes the Space and shows it.
     head = "document.querySelector('.space-head .label')?.textContent.trim()"

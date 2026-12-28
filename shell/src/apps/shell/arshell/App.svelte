@@ -12,7 +12,7 @@
   import TopBar from './TopBar.svelte';
   import * as g from './arshell.svelte.js';
   import { tabDrag } from '@/ui/tabDrag.js';
-  import { copy, newSpace } from './menus.js';
+  import { newSpace } from './menus.js';
   import { arshellTones, styleOf } from './tokens.js';
 
   // Curve: the sidebar on the left, the page as a card inset in the frame, which is the
@@ -152,7 +152,6 @@
     'arshell.commandBar': () => (g.ui.bar?.mode === 'new' ? closeBar() : openBar('new')),
     'arshell.sidebar': () => g.showSidebar(g.win.hidden),
     'arshell.favorite': () => g.addFavorite(activeTab(go)),
-    'arshell.copyAddress': copyAddress,
     'arshell.splitAdd': g.splitWithRecent,
     'arshell.splitRemove': () => g.separate(),
     'arshell.spacePrevious': () => g.stepSpace(-1),
@@ -164,11 +163,6 @@
       const s = g.spaces()[i - 1];
       if (s) g.showSpace(s.id);
     };
-  }
-
-  export function copyAddress() {
-    const url = activeTab(go).url;
-    if (url) copy(url);
   }
 
   // New tabs open where New Tab is, over the Space's tabs.
@@ -233,11 +227,11 @@
     {#if welcome}<div class="welcome-drag" use:drag></div>{/if}
   {:else}
   {#if g.win.hidden}
-    <TopBar onaddress={() => openBar('address')} oncopy={copyAddress} />
+    <TopBar onaddress={() => openBar('address')} oncopy={() => send({ t: 'run', text: 'tab.copyAddress' })} />
   {/if}
   <div class="body">
     {#if !g.win.hidden}
-      <Sidebar onaddress={() => openBar('address')} oncopy={copyAddress} onnew={() => send({ t: 'newTab', workspace: g.spaceId() })} onclosebar={() => (g.ui.bar = null)} />
+      <Sidebar onaddress={() => openBar('address')} oncopy={() => send({ t: 'run', text: 'tab.copyAddress' })} onnew={() => send({ t: 'newTab', workspace: g.spaceId() })} onclosebar={() => (g.ui.bar = null)} />
     {/if}
     <Panes hidden={g.win.hidden} bind:find />
   </div>
@@ -252,9 +246,6 @@
   {/if}
   {#if g.ui.dialog}
     <EditDialog dialog={g.ui.dialog} />
-  {/if}
-  {#if g.ui.toast}
-    <div class="toast" role="status">{g.ui.toast}</div>
   {/if}
 </div>
 {/if}

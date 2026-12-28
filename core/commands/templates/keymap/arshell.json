@@ -787,6 +787,26 @@
     },
     "tab.duplicate": {},
     "tab.rename": {},
+    "tab.copyAddress": {
+      "mac": [
+        {
+          "keys": "Shift+Cmd+C",
+          "reserve": "page"
+        }
+      ],
+      "windows": [
+        {
+          "keys": "Ctrl+Shift+C",
+          "reserve": "page"
+        }
+      ],
+      "linux": [
+        {
+          "keys": "Ctrl+Shift+C",
+          "reserve": "page"
+        }
+      ]
+    },
     "tab.pin": {},
     "tab.moveToNewWindow": {},
     "tab.select1": {
@@ -1071,14 +1091,6 @@
       "mac": [
         {
           "keys": "Cmd+S",
-          "reserve": "page"
-        }
-      ]
-    },
-    "arshell.copyAddress": {
-      "mac": [
-        {
-          "keys": "Shift+Cmd+C",
           "reserve": "page"
         }
       ]

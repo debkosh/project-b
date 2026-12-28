@@ -62,7 +62,7 @@ def arshell_copy_checks():
         app.wait("location.href==='chrome://shell/arshell/'&&!!document.querySelector('.arshell')", 30)
         send({"t": "navigate", "text": drive.URL_A})
         app.wait("document.querySelector('[role=tab][aria-selected=true]')?.title !== 'New Tab'", 30)
-        send({"t": "run", "text": "arshell.copyAddress"})
+        send({"t": "run", "text": "tab.copyAddress"})
         for _ in range(40):
             pasted = subprocess.run(["pbpaste"], capture_output=True, text=True).stdout
             if pasted == drive.URL_A:

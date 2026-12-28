@@ -803,6 +803,28 @@ input[type='checkbox'] {
   fill: currentColor;
 }
 
+/* What an action did, over the window's foot (ui/toast.js). */
+.ui-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  z-index: 40;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  font-size: calc(12rem / 16);
+  pointer-events: none;
+}
+
+.ui-toast:empty {
+  visibility: hidden;
+}
+
 /* Words for a screen reader alone (ui/say.js). */
 .ui-said {
   position: fixed;

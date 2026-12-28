@@ -11646,13 +11646,13 @@
    {
     "fire": [
      "menu",
-     "arshell.copyAddress"
+     "tab.copyAddress"
     ]
    }
   ],
   "shows": {
    "role": "status",
-   "name": "/Copied/"
+   "name": "/Address copied/"
   },
   "todo": "The toast's status has no aria-label, so it matches by its text only if the runner takes text as the name for status."
  },

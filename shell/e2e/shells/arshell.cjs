@@ -194,9 +194,9 @@ const { check, fire, regions, settle, until } = lib;
 
   // Copy Address from the menu bar or its keys, which bring no click: Go puts the address
   // on the clipboard, as the real app refuses the shell's own write.
-  await fire('menu', 'arshell.copyAddress'); // does: copyText
+  await fire('menu', 'tab.copyAddress');
   check('Copy Address from the menu bar puts the page\'s address on the clipboard', await until(async () => (await regions()).clipboard === (await active()).url), (await regions()).clipboard);
-  check('and says it copied', await until(async () => (await ui.locator('.toast').textContent().catch(() => '')) === 'Copied'));
+  check('and says it copied', await until(async () => (await ui.locator('.ui-toast').textContent().catch(() => '')) === 'Address copied'));
 
   // Spaces.
   const home = await frame();

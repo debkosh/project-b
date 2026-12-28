@@ -10,6 +10,7 @@ import { channel, send } from './channel.js';
 import { frame, measureNow, reportLayout } from './regions.js';
 import { asksFolders, folderMessage } from './folders.js';
 import { hostName } from '@/names.js';
+import { toast } from '@/ui/toast.js';
 import { takeBackground, wantPanel } from './background.js';
 
 export { send };
@@ -398,6 +399,10 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         case 'sitePasswordEditing':
         case 'sitePasswordSaved':
           change({ sitePasswordAnswer: m });
+          break;
+        // What an action of Go's did, where nothing else shows it.
+        case 'toast':
+          toast(m.text);
           break;
         // The picture behind the new tab, and what its panel offers, to whoever asked.
         case 'background':

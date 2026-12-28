@@ -134,6 +134,11 @@ func (a *App) registerActions(e engine.Engine) {
 	reopen := add("tab.reopenClosed", "Reopen Closed Tab", func() { a.reopen(e, 0) })
 	reopen.Enabled = func() bool { return len(a.closed) > 0 }
 	add("tab.duplicate", "Duplicate Tab", a.Tabs.Duplicate).Enabled = func() bool { return !a.inApp() }
+	// The address of the page in front, as it is: never one of our pages', which opens nowhere else.
+	add("tab.copyAddress", "Copy Address", func() {
+		e.WriteClipboard(a.Tabs.Active().URL)
+		a.Shell.SendTo(a.Tabs.Front(), map[string]any{"t": "toast", "text": "Address copied"})
+	}).Enabled = func() bool { t := a.Tabs.Active(); return t.URL != "" && t.Page == "" && !a.inApp() }
 	add("tab.rename", "Rename Tab…", func() { a.dialogs.rename(a.Tabs.Front(), a.Tabs.ActiveID()) }).Enabled = func() bool { t := a.Tabs.Active(); return t.URL != "" && t.Pin == "" && !a.inApp() }
 	// Pin Tab, which reads Unpin Tab on a pinned tab.
 	pin := add("tab.pin", "Pin Tab", a.togglePin)

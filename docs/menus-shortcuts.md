@@ -371,7 +371,7 @@ there. Choosing it is the user's, in Keyboard settings; the shell doesn't choose
 - **Tab**: Select Next Tab, Shift+Cmd+], Option+Cmd+Right and Ctrl+PageDown*; Select
   Previous Tab, the mirror keys*; Select Recent Tab, Ctrl+Tab*; Select Recent Tab
   Backward, Ctrl+Shift+Tab*; Duplicate Tab; Rename Tab…
-  ([design-system.md](design-system.md#a-tabs-own-name)); Pin Tab, which says Unpin Tab on a pinned tab
+  ([design-system.md](design-system.md#a-tabs-own-name)); Copy Address, Shift+Cmd+C; Pin Tab, which says Unpin Tab on a pinned tab
   ([windows.md](windows.md#pinned-tabs)); Move Tab to New Window; Select Tab (hidden): Tab 1 to 8,
   Cmd+1 to 8, and Last Tab, Cmd+9.
 - **Window** (locked): Minimize, Cmd+M; Zoom; Bring All to Front; macOS adds the window

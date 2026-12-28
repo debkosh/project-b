@@ -226,3 +226,22 @@ func TestAPhoneMenuDownloadsSharesAndCopies(t *testing.T) {
 		t.Fatalf("a shared image keeps its size: %v", saved)
 	}
 }
+
+// Copy Address copies the page in front's, says so, and leaves our own pages' alone.
+func TestCopyAddressCopiesTheAddressOfThePageInFront(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/week?of=52#mon")
+	r.shell(`{"t":"run","text":"tab.copyAddress"}`)
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "toast" && m["text"] == "Address copied" })
+	if got := r.e.Clipboard(); got != "https://a.test/week?of=52#mon" {
+		t.Fatalf("clipboard = %q", got)
+	}
+	r.openPage("history.show", "history")
+	r.onMain(func() { r.e.WriteClipboard("before") })
+	r.shell(`{"t":"run","text":"tab.copyAddress"}`)
+	r.e.Settle()
+	if got := r.e.Clipboard(); got != "before" {
+		t.Fatalf("on History the clipboard = %q", got)
+	}
+}

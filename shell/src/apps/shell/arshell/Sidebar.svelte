@@ -145,7 +145,7 @@
     {#if tab.url}
       <span class="tools">
         <PasswordKey />
-        <button class="g-icon" aria-label="Copy Address" title={hint('Copy Address', 'arshell.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
+        <button class="g-icon" aria-label="Copy Address" title={hint('Copy Address', 'tab.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
       </span>
     {/if}
   </div>

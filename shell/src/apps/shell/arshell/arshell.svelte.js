@@ -12,6 +12,7 @@
 import { activeTab, closePinFolder, focusPage, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
 import * as splits from '@/sdk/splits.js';
 import { separate as endSplit } from '@/ui/splitActions.js';
+import { toast } from '@/ui/toast.js';
 import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
@@ -30,7 +31,7 @@ export const sidebarWidth = () => Math.max(win.width, leastWidth());
 
 // What is open over the window: the Command Bar, a menu, a dialog, and a short notice.
 // created is how many workspaces there were when New Space asked Go for one.
-export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0, choosing: 0 });
+export const ui = $state({ bar: null, menu: null, dialog: null, created: null, barBottom: 0, choosing: 0 });
 
 // The tabs most recently shown, newest first, for Add to Split.
 let recent = [];
@@ -262,13 +263,6 @@ export function showSidebar(on) {
 }
 
 // --- Notices ----------------------------------------------------------------------------
-
-let toastTimer = 0;
-export function toast(text) {
-  ui.toast = text;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (ui.toast = ''), 1600);
-}
 
 export { hostOf };
 

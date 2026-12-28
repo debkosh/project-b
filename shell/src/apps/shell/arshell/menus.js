@@ -7,6 +7,7 @@ import { sleeps, sleepTab } from '@/sdk/sleep.js';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { toWorkspace } from '@/sdk/toWorkspace.js';
 import { next } from '@/ui/hues.js';
+import { toast } from '@/ui/toast.js';
 import { moveInSplit, takeOut } from '@/ui/splitActions.js';
 import * as g from './arshell.svelte.js';
 
@@ -55,7 +56,7 @@ export function tabMenu(tab) {
     items.push(...spaceItems(tab));
   }
   items.push(sep);
-  if (tab.url) items.push({ label: 'Copy Address', run: () => copy(tab.url), action: 'arshell.copyAddress' });
+  if (tab.url) items.push({ label: 'Copy Address', run: () => copy(tab.url), action: 'tab.copyAddress' });
   items.push({ label: 'Close Tab', run: () => g.closeTab(tab), action: 'tab.close' });
   return items;
 }
@@ -146,5 +147,5 @@ export function pinMenu(entry) {
 // is refused without a click, and Copy Address from the menu bar or its keys has none.
 export function copy(url) {
   send({ t: 'copyText', text: url });
-  g.toast('Copied');
+  toast('Address copied');
 }
