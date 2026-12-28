@@ -1,7 +1,77 @@
 # Testing
 
-How to run the tests is in `tools/test.sh` (its header lists the groups) and in
-[vm-testing.md](vm-testing.md) for the macOS VM. This page is what every run leaves behind.
+How to run the tests, what each group needs, and what every run leaves behind. The macOS VM has
+a page of its own, [vm-testing.md](vm-testing.md).
+
+## Running the tests
+
+Test tools go in `.tools/` inside the repo, which git ignores. `npm install` in `shell/`
+already brought Playwright; it needs its browser once:
+
+    (cd shell && npx playwright install chromium)
+
+ChromeDriver, of the Chromium we build. `tools/fetch-test-tools.sh` fetches it, with the mock
+store's extensions; by hand, when Chrome for Testing has no build of that exact version yet,
+take the newest of the same major:
+
+    mkdir -p .tools/chromedriver && cd .tools/chromedriver
+    curl -LO https://storage.googleapis.com/chrome-for-testing-public/$(cat ../../CHROMIUM_VERSION)/mac-arm64/chromedriver-mac-arm64.zip
+    unzip chromedriver-mac-arm64.zip && cd ../..
+
+The tests come in six groups, by what each needs. One command runs a group, and a group
+that lacks what it needs says so and stops before running anything:
+
+| Group | What it runs | What it needs |
+|---|---|---|
+| `tools/test.sh mock` | Go's tests, and every shell, the settings page and the picker in a browser on the mock engine, with the check every shell passes ([shells.md](shells.md)) | Go, `npm install`, Playwright's browser. No Chromium build; runs anywhere |
+| `tools/test.sh engine` | The engine's own C++ tests | Them built: `TARGETS=project_b/engine:computer_request_test tools/build.sh` |
+| `tools/test.sh app` | The real app through its own driver, and through Google's ChromeDriver | The build, and ChromeDriver; with extensions in, Go, the mock store (`tools/fetch-extensions.sh`, then `tools/pack-test-extension.py`) and the network. No display: it runs from ssh or an agent session |
+| `tools/test.sh basics` | One check per area of the whole-browser checklist on the real app; most fail today, as a map of what isn't built | As for `app`, and the network for the Safe Browsing check |
+| `tools/test.sh screen` | The real app in a person's desktop session: full screen, copy and paste, and the first page's paint in the real window | **A person logged in at this Mac's screen**, with it unlocked, and `deskrig` (below) |
+| `tools/test.sh vm` | Real clicks, drags and keys in a macOS VM | **A person to have logged in at this Mac's desktop once since it booted**, then the VM: [vm-testing.md](vm-testing.md) |
+| `tools/test.sh android` | The Android app on an emulator | The emulator running, and the APK: [android.md](android.md) |
+
+`PB_BIN` points the Mac groups at another binary, such as an installed app's
+`Contents/MacOS/project_b`, and `PB_APK` the Android group at another APK. Each test prints
+`ok` or `FAIL` per check, and the group ends with one line per test: `passed`, `FAILED` or
+`DID NOT RUN`.
+A test also runs alone, as the top of its file says: `python3 tools/drive_first_app.py settings`
+runs only the menus, keys and settings page.
+
+Chrome extensions are in every desktop build (`WITHOUT=extensions tools/build.sh` leaves them out)
+and on unless turned off in Settings, Flags: [extensions.md](extensions.md) and
+[flags.md](flags.md).
+
+### The groups that need a person
+
+A session over ssh, an agent's session and a background job have no screen of their own.
+An app a background job starts can't enter full screen or reach the clipboard, and its
+window may not be on the screen at all.
+So the `screen` group starts its tests inside the desktop session of whoever is logged in,
+through `tools/on_screen.py`, and refuses to run when nobody is. Run alone, that says
+whether someone is there:
+
+    tools/on_screen.py
+
+The app's window shows on that person's screen while the group runs, and takes all of it
+for a few seconds; the copy and paste check replaces what they had copied. Logging in
+over Screen Sharing counts.
+
+First paint looks at the real window through [deskrig](https://github.com/debkosh/deskrig),
+which takes window captures and gives real clicks and keys from any session, on this Mac or
+in the VM. Install it and allow it once:
+
+    deskrig setup permissions         # after installing it, as its README says
+
+`deskrig --target local status` says what's missing. `DESKRIG` and `CHROMEDRIVER` point the
+tests at other copies; a machine that already has ChromeDriver elsewhere can link
+`.tools/chromedriver` to it.
+
+The `vm` group needs the login for another reason: macOS only starts a macOS VM after
+someone has logged in at the desktop since the last boot. Nobody has to stay at the screen.
+
+Packaging a signed DMG and publishing a release need the signing key, which stays on the
+build Mac: [updates.md](updates.md).
 
 ## Every action has a test
 

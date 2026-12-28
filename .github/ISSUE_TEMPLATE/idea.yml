@@ -1,0 +1,16 @@
+name: Something you miss
+description: A feature, or a change to one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What were you trying to do?
+      description: The need matters more than the solution. If another browser does it well, say which.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Only if you have an idea already.

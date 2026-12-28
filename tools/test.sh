@@ -38,8 +38,8 @@
 # Several groups can be named at once. A test that lacks what it needs says so and doesn't
 # run; a group that does ends the run there, after the results so far, with exit 2. Each test
 # prints ok or FAIL per check; the end is one line per test: passed, FAILED or DID NOT RUN.
-# Exit 1 if any failed. README.md, "Test
-# it", says how to get each need.
+# Exit 1 if any failed. docs/testing.md,
+# "Running the tests", says how to get each need.
 set -u
 cd "$(dirname "$0")/.."
 

@@ -20,6 +20,7 @@ works for daily use and what doesn't yet is in [daily-use.md](daily-use.md); wha
 - [architecture-review.md](architecture-review.md): an independent verdict from building tabs.
 - [engine-interface.md](engine-interface.md): what an engine must implement for the Go core, which knows nothing of content, and the minimal slice.
 - [content-hooks.md](content-hooks.md): every content hook, carried or left, and what to do about the rest.
+- [building.md](building.md): building it from source, with and without Chromium.
 - [updates.md](updates.md): how an installed copy updates itself, and how to publish a release.
 - [devtools.md](devtools.md): the DevTools endpoint, as Chrome opens it, for ChromeDriver and CDP.
 - [menus-shortcuts.md](menus-shortcuts.md): the design for actions, menus and key bindings, not built yet; Chrome's full list is in [chrome-shortcuts.md](chrome-shortcuts.md).
@@ -45,7 +46,7 @@ works for daily use and what doesn't yet is in [daily-use.md](daily-use.md); wha
     tools/test.sh android                      # the Android app on the emulator (amarit start project-b-emu)
     python3 tools/measure.py --compare         # start-up and responsiveness from the app's timeline, against the baseline
 
-`PB_BIN` picks another Mac binary and `PB_APK` another APK. The README's "Test it" says what
+`PB_BIN` picks another Mac binary and `PB_APK` another APK. [testing.md](testing.md#running-the-tests) says what
 each group needs.
 
 ## Extensions

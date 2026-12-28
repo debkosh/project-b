@@ -1,0 +1,39 @@
+name: Something doesn't work
+description: A crash, a site that looks wrong, or anything that isn't as it should be
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead. A screenshot helps; check it shows nothing private.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where?
+      options:
+        - Mac
+        - Android
+        - Linux
+        - The live demo
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Project B
+      description: It's in Settings, About.
+      placeholder: "0.3.21"
+  - type: input
+    id: site
+    attributes:
+      label: The page's address
+      description: If it happens on one site. Leave out anything private.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Your system's version, the shell you use (View, Shell), or whether it happens every time.
