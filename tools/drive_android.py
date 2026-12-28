@@ -6782,6 +6782,9 @@ PAGES["/listed-images"] = ("<title>Images</title>"
                            "<img width=96 height=64 src='http://ads.%s/pic/pb-test-ad.png'>"
                            "<img width=96 height=64 src='http://allowed.ads.%s/pic/pb-test-allowed.png'>" % (LISTED, LISTED))
 PAGES["/hide"] = "<title>Hide</title><p class=pb-test-ad style='font-size:40px'>an ad<p style='font-size:40px'>not an ad"
+# The page's own first script writes what a list's scriptlet had done before it.
+PAGES["/scriptlet"] = ("<title>Scriptlet</title><p id=says style='font-size:40px'></p><script>document.getElementById('says').textContent="
+                       "'the scriptlet '+(document.documentElement.dataset.pbTestScriptlet||'has not run')</script>")
 PAGES["/unsafe"] = "<title>Unsafe</title><p style='font-size:40px'>a page the dangerous sites' test lists name"
 
 
@@ -7379,7 +7382,8 @@ def certificate_sheets():
 def blocking():
     """The block lists on the phone. With our test lists on: an image from ads.blocking.test
     isn't fetched and the site's sheet counts it, while its exception's image is; on
-    hide.blocking.test .pb-test-ad is hidden; malware.blocking.test is refused before it is
+    hide.blocking.test .pb-test-ad is hidden; on scriptlet.blocking.test the list's script runs
+    before the page's own; malware.blocking.test is refused before it is
     asked, with the unsafe notice's Go back and Open anyway, and opened anyway, the address
     says Dangerous. Then, from a new profile's own lists, what they cost: the compile times,
     and the main process's memory with Warn before dangerous sites on and off, as info."""
@@ -7600,6 +7604,18 @@ def test_lists_on_the_phone():
     shot("blocking-hidden")
     check("on hide.%s, .pb-test-ad is hidden and the plain paragraph shows" % LISTED, hidden,
           "asked %s; the page says %s" % (seen[-3:], shown_words("page")[:200]))
+
+    # The same page on both hosts: the list's script runs on its own host alone.
+    said = {}
+    for host in ("localhost", "scriptlet." + LISTED):
+        go("http://%s/scriptlet" % host if host != "localhost" else BASE + "/scriptlet")
+        words = "the scriptlet has not run" if host == "localhost" else "the scriptlet ran"
+        said[host] = until(lambda: find("page", text=words) is not None, 15)
+        if not said[host]:
+            print("note  on %s the page says %s" % (host, shown_words("page")[:200]), flush=True)
+    shot("blocking-scriptlet")
+    check("on scriptlet.%s the list's script runs before the page's own, and on localhost it doesn't" % LISTED,
+          all(said.values()), str(said))
 
     del seen[:]
     go(BASE + "/a")
