@@ -3146,6 +3146,53 @@ def work_listed(first):
     profile_file("workspaces.json", {"version": 2, "workspaces": sorted(listed, key=lambda w: w["name"] != first)})
 
 
+def long_sheets():
+    """A sheet with more than the screen holds scrolls to its last row: the menu's Workspaces with
+    twenty, whose last is chosen, and the menu itself on a phone held sideways."""
+    kept = profile_json("workspaces.json")
+    names = ["Work %d" % n for n in range(1, 21)]
+    height = lambda: box(screen_parts()["shell"])[3]
+
+    def reach(name):
+        """The row named name, all of it on the screen, after swipes up where it isn't yet."""
+        for _ in range(6):
+            row = named("shell", name)
+            if row is not None and box(row)[3] <= height() and box(row)[3] - box(row)[1] > 20:
+                return row
+            left, _, right, bottom = box(screen_parts()["shell"])
+            adb("shell", "input", "swipe", str((left + right) // 2), str(bottom * 3 // 4), str((left + right) // 2), str(bottom * 2 // 5), "400")
+            time.sleep(1)
+        return None
+
+    try:
+        profile_file("workspaces.json", {"version": 2, "workspaces": [{"id": "", "name": "Main", "color": "#3470d0"}] + [{"id": "0a1b2c%02x" % n, "name": name, "color": "#c2410c"} for n, name in enumerate(names)]})
+        for shell, kind in (("mkshell", "native"), ("mwshell", "web")):
+            use_shell(shell)
+            launch()
+            menu("Workspaces")
+            see_named("shell", names[0])
+            time.sleep(1)
+            shot("long-sheets-%s" % kind)
+            last = reach(names[-1])
+            shot("long-sheets-%s-end" % kind)
+            check("the %s menu's Workspaces scrolls to the last of twenty" % kind, last is not None)
+            if last is not None:
+                tap(middle(last))
+                check("and a tap there closes it, chosen", until(lambda: named("shell", names[-1]) is None, 10))
+            launch()
+            turn(1)
+            press("Menu")
+            time.sleep(1)
+            shot("long-sheets-%s-sideways" % kind)
+            check("the %s menu scrolls to Settings on a phone held sideways" % kind, reach("Settings") is not None)
+            shot("long-sheets-%s-sideways-end" % kind)
+            turn(0)
+    finally:
+        adb("shell", "settings", "put", "system", "user_rotation", "0")
+        workspaces_back(kept)
+        use_shell("")
+
+
 def workspaces_back(kept):
     if kept:
         profile_file("workspaces.json", kept)
@@ -10270,7 +10317,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

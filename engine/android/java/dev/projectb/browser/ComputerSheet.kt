@@ -68,7 +68,7 @@ class ComputerSheet(context: Context, private val palette: Palette, private val 
             val rows = accountRows(context, palette, accounts, host) { i ->
                 if (!wait.early()) send(JSONObject().put("t", "answerPasskey").put("id", id).put("action", "account").put("text", i.toString()))
             }
-            place(Scroller(context, resources.displayMetrics.heightPixels / 2).apply { addView(rows) }, 12)
+            place(Scroller(context, resources.displayMetrics.heightPixels / 2).apply { isNestedScrollingEnabled = true; addView(rows) }, 12)
         }
         val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         fun button(words: String, primary: Boolean, yes: Boolean) = buttons.addView(textButton(context, palette, words, primary, outlined = !primary) { if (!wait.early()) answer(yes) },

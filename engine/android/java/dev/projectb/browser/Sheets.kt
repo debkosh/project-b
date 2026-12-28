@@ -870,6 +870,8 @@ private fun folderPicker(c: LinearLayout, palette: Palette, places: List<Folder>
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
         }
     }
+    // Its own rows first, then the sheet's.
+    scroll.isNestedScrollingEnabled = true
     scroll.addView(rows)
     c.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
     c.addView(scroll)

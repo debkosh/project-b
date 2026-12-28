@@ -122,7 +122,7 @@ fun certificateSheet(s: Sheet, palette: Palette, cert: JSONObject, host: String,
     s.content.addView(headRow)
 
     val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    val scroll = Capped(context).apply { isVerticalScrollBarEnabled = true; addView(body) }
+    val scroll = Capped(context).apply { isVerticalScrollBarEnabled = true; isNestedScrollingEnabled = true; addView(body) }
     s.content.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
     // Whether it is valid.

@@ -1313,6 +1313,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // Workspaces, in the menu sheet: where new tabs open, a tick on the one chosen.
     private fun workspaceList(s: Sheet) {
         s.content.removeAllViews()
+        s.toTop()
         for (w in workspaces) {
             val id = w.optString("id")
             s.content.addView(sheetRow(context, palette, null, w.optString("name")) {

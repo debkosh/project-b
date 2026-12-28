@@ -24,6 +24,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 
@@ -368,7 +369,14 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
     }
 
     val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    // Never the whole window: 24dp stay above it, and what doesn't fit scrolls under the handle.
+    private val panel = object : LinearLayout(context) {
+        override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(h) - dp(24), MeasureSpec.AT_MOST))
+    }.apply { orientation = LinearLayout.VERTICAL }
+    private val scroll = ScrollView(context).apply { isFocusable = false; addView(content) }
+
+    /** Back to its first row, for a list that takes the place of what it held. */
+    fun toTop() = scroll.scrollTo(0, 0)
 
     /** Room left under it, for the bars at the foot to stay in view. */
     fun over(room: Int) {
@@ -426,7 +434,7 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         handle.addView(View(context).apply { background = rounded(palette.line, dpf(2)) },
             LayoutParams(dp(32), dp(4), Gravity.CENTER))
         panel.addView(handle, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(20)))
-        panel.addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        panel.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
