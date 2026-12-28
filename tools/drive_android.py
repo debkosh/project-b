@@ -17,12 +17,14 @@ build/android/project-b-content.apk. The APK is installed over what is there and
 app's data is cleared.
 """
 import atexit
+import glob
 import hashlib
 import http.server
 import json
 import mimetypes
 import os
 import re
+import select
 import shlex
 import shutil
 import socket
@@ -700,7 +702,91 @@ def adb_run(args, timeout=ADB_TIMEOUT, **kw):
 
 
 def adb(*args):
-    return adb_run(args, capture_output=True, text=True, errors="replace").stdout
+    if "uiautomator" in args:
+        # Android lets one program at a time read the screen, so the kept one makes way.
+        screen_reader_stop()
+    try:
+        return adb_run(args, capture_output=True, text=True, errors="replace").stdout
+    finally:
+        if ACTS.intersection(args):
+            SCREEN_READER["acted"] = time.time()
+
+
+# The program that reads the screen for the run (ScreenReader.java), started at the first look.
+SCREEN_READER = {"process": None, "jar": None, "talkback": False, "acted": 0}
+# How long nothing on screen may have changed before a look, in milliseconds.
+STILL = 300
+# The commands that change what is on screen, for SETTLE.
+ACTS = {"input", "statusbar", "am", "emu", "settings"}
+# How long after a tap or a key the first look comes, in seconds: a sheet still on its way out
+# takes the next tap, and Android isn't told of a web page's own animations.
+SETTLE = 0.7
+
+
+def screen_reader_stop():
+    process, SCREEN_READER["process"] = SCREEN_READER["process"], None
+    if process is not None:
+        process.stdin.close()
+        try:
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+atexit.register(screen_reader_stop)
+
+
+def screen_reader_line(process, wait):
+    """One line of the reader's, or b"" if it ended or gave none in wait seconds."""
+    return process.stdout.readline() if select.select([process.stdout], [], [], wait)[0] else b""
+
+
+def screen_reader_start():
+    """The reader, running. Raises where it can't be built or doesn't start."""
+    if SCREEN_READER["jar"] is None:
+        # Once a run: one that fails isn't tried again.
+        SCREEN_READER["jar"] = ""
+        newest = lambda pattern: max(glob.glob(os.path.join(SDK, pattern)), key=lambda f: [int(n) for n in re.findall(r"\d+", f)])
+        with tempfile.TemporaryDirectory() as classes:
+            subprocess.run(["javac", "-nowarn", "--release", "11", "-cp", newest("platforms/android-*/android.jar"), "-d", classes,
+                            os.path.join(os.path.dirname(os.path.abspath(__file__)), "ScreenReader.java")], check=True, capture_output=True, timeout=60)
+            jar = os.path.join(classes, "reader.jar")
+            subprocess.run([newest("build-tools/*/d8"), "--min-api", "29", "--output", jar, os.path.join(classes, "ScreenReader.class")], check=True, capture_output=True, timeout=60)
+            adb_run(["push", jar, "/data/local/tmp/pb-screen-reader.jar"], capture_output=True, check=True)
+        SCREEN_READER["jar"] = "/data/local/tmp/pb-screen-reader.jar"
+    if not SCREEN_READER["jar"]:
+        raise OSError("not built")
+    process = subprocess.Popen(ADB + ["shell", "-T", "CLASSPATH=/system/framework/uiautomator.jar:%s exec app_process /system/bin ScreenReader" % SCREEN_READER["jar"]],
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+    if screen_reader_line(process, 15).strip() != b"ready":
+        process.kill()
+        SCREEN_READER["jar"] = ""
+        raise OSError("didn't start, so uiautomator reads the screen in this run")
+    return process
+
+
+def screen_xml():
+    """What Android has on screen, as uiautomator's XML; without </hierarchy> while it can't be
+    read. With TalkBack on, by uiautomator itself, as a reader that stays keeps TalkBack silent."""
+    if not SCREEN_READER["talkback"]:
+        for _ in range(2):
+            if SCREEN_READER["jar"] == "":
+                break
+            try:
+                if SCREEN_READER["process"] is None:
+                    SCREEN_READER["process"] = screen_reader_start()
+                process = SCREEN_READER["process"]
+                time.sleep(max(0, SCREEN_READER["acted"] + SETTLE - time.time()))
+                process.stdin.write(b"%d\n" % STILL)
+                lines = []
+                while (line := screen_reader_line(process, 20)) not in (b"", b".\n"):
+                    lines.append(line)
+                if line:
+                    return b"".join(lines).decode("utf-8", "replace")
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                print("note: the kept screen reader: %s" % e, flush=True)
+            screen_reader_stop()
+    return adb("exec-out", "uiautomator", "dump", "/dev/tty")
 
 
 def shot(name):
@@ -774,7 +860,7 @@ SHELL_TITLE = "Project B"
 def screen_parts():
     """The parts on screen now, by name. Empty while Android can't read the screen, as during
     an animation, or before content has built its tree."""
-    out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    out = screen_xml()
     if "</hierarchy>" not in out:
         return {}
     root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
@@ -809,6 +895,11 @@ def close_settings():
     """Closes the settings tab by the shell's close in the address's place, as any tab of ours."""
     press("Close Settings")
     until(lambda: "settings" not in screen_parts())
+
+
+def page_part():
+    """The page's own node, waited for: a page asked for a moment ago may not be drawn yet."""
+    return until(lambda: screen_parts().get("page"))
 
 
 def find(part, **want):
@@ -1817,7 +1908,7 @@ def folder_hold():
             # that asked: found by its words anywhere on screen, the last so named, as a
             # sheet's row under it can say the same as its button.
             def asks(words):
-                out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+                out = screen_xml()
                 if "</hierarchy>" not in out:
                     return None
                 root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
@@ -2296,7 +2387,7 @@ def message_over_question():
                 go(BASE + "/both?" + tag)
                 asked("/both?" + tag)
                 served.clear()
-                tap(middle(screen_parts()["page"]))
+                tap(middle(page_part()))
                 ok = middle(see("shell", text="OK"))
                 # Both are up by now, whichever came first.
                 time.sleep(2)
@@ -2440,7 +2531,7 @@ def in_recents():
 def recent_cards():
     """The cards in the recent apps on screen, each a (node, title) pair, the title None where
     the launcher names none, as Android 10's. Empty while the screen can't be read."""
-    out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    out = screen_xml()
     if "</hierarchy>" not in out:
         return []
     root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
@@ -2964,7 +3055,7 @@ def downloads():
         # A tap on the notification opens the file, as Open does.
         adb("shell", "cmd", "statusbar", "expand-notifications")
         time.sleep(1)
-        dump = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        dump = screen_xml()
         at = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(name), dump)
         if at:
             a, b, c, e = map(int, at.groups())
@@ -3052,7 +3143,7 @@ def page_camera():
         never_answered()
         go(BASE + "/camera")
         asked("/camera")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         site = until(lambda: find("shell", text="Always allow"), 15)
         check("a page asking for the camera brings the site's question, as a sheet", site is not None and find("shell", text=lambda t: "wants to use your camera" in (t or "")) is not None)
         shot("50-camera-site")
@@ -3075,7 +3166,7 @@ def page_camera():
         launch()
         go(BASE + "/camera")
         asked("/camera")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         refused = lambda: find("shell", text=lambda t: (t or "").startswith("Android hasn't let Project B use your camera"))
         refuse_android_question(refused)
         said = until(refused, 15)
@@ -3126,7 +3217,7 @@ def alert_in_another_workspace():
         served.clear()
         go(BASE + "/work-alerts")
         asked("/work-alerts")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         check("a site in another workspace shows one too", asked("/said?alerts=shown", 20), str(served[-5:]))
         adb("shell", "cmd", "statusbar", "expand-notifications")
         note = until(lambda: system_node(text="Alert from the page"), 10)
@@ -3217,10 +3308,13 @@ def alerts_after_the_app():
                 served.clear()
                 go(BASE + pages[workspace])
                 asked(pages[workspace])
-                tap(middle(screen_parts().get("page")))
+                tap(middle(page_part()))
                 if not asked("/said?alerts=shown", 20):
                     check("a site in %s shows one" % workspace, False, str(served[-5:]))
                     return
+            # Swiped away within a second or two, the app hadn't kept whose the notification is,
+            # and the tap opened Main's page for Work's (2026-12-28).
+            time.sleep(3)
             swipe_away()
             closed = until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 30)
             check("swiped away after a site in %s showed one, the app has ended" % last, closed is not None)
@@ -3263,7 +3357,7 @@ def pushes():
     try:
         go(home)
         asked("/pushes")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         site = until(lambda: find("shell", text="Allow"), 15)
         if site is not None:
             answer(site)
@@ -3420,7 +3514,7 @@ def page_notifications():
     try:
         go(BASE + "/notify")
         asked("/notify")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         site = until(lambda: find("shell", text="Allow"), 15)
         check("a page asking for notifications brings the site's question, as a sheet",
               site is not None and find("shell", text=lambda t: "wants to show notifications" in (t or "")) is not None)
@@ -3458,7 +3552,7 @@ def page_notifications():
         launch()
         go(BASE + "/notify")
         asked("/notify")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         refused = lambda: find("shell", text="Android hasn't let Project B show notifications")
         refuse_android_question(refused)
         said = until(refused, 15)
@@ -3507,7 +3601,7 @@ def question_wait():
                 del served[:]
 
             page()
-            left, top, right, _ = box(screen_parts()["page"])
+            left, top, right, _ = box(page_part())
             tap(((left + right) // 2, top + 200))
             place = middle(see_named("shell", "Always allow"))
             key(4)
@@ -3595,7 +3689,7 @@ def question_redrawn():
             see("page", text="press")
             time.sleep(1.5)
             del served[:]
-            left, top, right, _ = box(screen_parts()["page"])
+            left, top, right, _ = box(page_part())
             tap(((left + right) // 2, top + 200))
             see_named("shell", "Allow this time")
             time.sleep(1.5)  # at rest, and past its half second
@@ -3684,7 +3778,7 @@ def question_wait_again():
                     go(BASE + "/both?" + tag)
                     asked("/both?" + tag)
                     served.clear()
-                    tap(middle(screen_parts()["page"]))
+                    tap(middle(page_part()))
                     if order == "under":
                         place = middle(see_named("shell", "Allow this time"))
                     ok = middle(see("shell", text="OK"))
@@ -3730,7 +3824,7 @@ def question_under_a_press():
     try:
         launch()
         go(BASE + "/asks-soon")
-        page, menu = middle(screen_parts()["page"]), middle(see_named("shell", "Menu"))
+        page, menu = middle(page_part()), middle(see_named("shell", "Menu"))
         served.clear()
         # The page asks 2 s after its tap. The phone does it all by itself, as adb's way there
         # and back takes long, and says how long after the tap the finger was down.
@@ -3764,7 +3858,7 @@ def question_under_a_hold():
             for n in range(3):
                 launch()
                 go(BASE + "/asks-held?%d-%s" % (n, shell))
-                page = middle(screen_parts()["page"])
+                page = middle(page_part())
                 served.clear()
                 long_press(page)
                 held = asked("/said?menu", 5)
@@ -3821,7 +3915,7 @@ def native_site_questions():
         launch()
         go(BASE + "/asks?" + tag)
         asked("/asks?" + tag)
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         said = "/said?asks=" + tag + "-"
         return lambda timeout=15: until(lambda: next((s[len(said):] for s in served if s.startswith(said)), None), timeout)
 
@@ -3868,7 +3962,7 @@ def native_site_questions():
                 tap((across, int(top - 250 * dp)))
             check("native: %s tells the page no, and keeps nothing for the site" % way,
                   until(lambda: no() == before + 1) is not None and gone(words) and origin not in profile_json("sites.json"), str(served[-5:]))
-            tap(middle(screen_parts().get("page")))
+            tap(middle(page_part()))
             check("native: and after %s the site asks again" % way, question(words) is not None, shown_words("shell")[:300])
         key(4)
 
@@ -3884,7 +3978,7 @@ def native_site_questions():
         menu("New Tab")
         go(BASE + "/asks?audio-front")
         asked("/asks?audio-front")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         question(microphone)
         behind = asked("/asking?video-behind-hidden", 30)
         time.sleep(3)
@@ -4067,7 +4161,7 @@ def page_location():
         at = "/where?%d%s" % (turn[0], "plain" if plain else "")
         go(BASE + at)
         asked(at)
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         said = "/said?where=%s=" % at.split("?")[1]
 
         def heard(timeout=15):
@@ -4439,7 +4533,7 @@ def notes_in_the_shade():
 def open_group(words):
     """Opens the group in the shade that shows words, with its arrow, as a person does, unless the
     shade shows it open: folded, a tap anywhere on it is the group's."""
-    out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    out = screen_xml()
     nodes = list(ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")]).iter("node"))
     top = lambda n: box(n)[1]
     line = next(n for n in nodes if n.get("text") == words)
@@ -4481,7 +4575,7 @@ def groups_in_the_shade():
     try:
         go(BASE + "/two-alerts")
         asked("/two-alerts")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         allow = until(lambda: find("shell", text="Allow"), 15)
         if allow is not None:
             answer(allow)
@@ -4680,6 +4774,8 @@ def page_permissions():
     question = lambda: find("shell", text=lambda t: "see the text and images you copy" in (t or ""))
     try:
         before = kept_on()
+        # Tilted so, the screen would turn with it.
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
         adb("emu", "sensor", "set", "acceleration", "7:0:7")
         go(BASE + "/permissions-page")
         asked("/permissions-page")
@@ -4716,6 +4812,7 @@ def page_permissions():
     finally:
         if was:
             adb("emu", "sensor", "set", "acceleration", was.group(1))
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "1")
 
 
 def relaunch_on_the_phone():
@@ -4803,7 +4900,7 @@ def screen_size():
 def system_node(**want):
     """The first node on the whole screen whose attributes are as wanted, for another app's
     window, such as the system's file picker. label is content-desc."""
-    out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    out = screen_xml()
     if "</hierarchy>" not in out:
         return None
     root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
@@ -4865,7 +4962,7 @@ def folder_upload():
         launch()
         go(BASE + "/upload-folder")
         asked("/upload-folder")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         refuse_android_question(picker_shows)
         check("a page's folder input opens the phone's picker", until(picker_shows) is not None, in_front_now())
         # It opens on the phone's storage, or where it was last.
@@ -4908,7 +5005,7 @@ def file_input_checks():
         for the camera first: the app declares it, for the QR scanner, and content's chooser
         asks so that it can offer the camera as a source. Refused, the picker opens all the
         same, which is what this checks; allowed, Android shows its own chooser before it."""
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         refuse_android_question(picker_shows)
         return until(picker_shows) is not None
 
@@ -5006,6 +5103,8 @@ def talkback(on):
     """TalkBack on or off. On only to read the screen: with it on, a tap is TalkBack's to
     explore, not the app's. Its notification prompt is answered first, for good, so it never
     covers what is read."""
+    SCREEN_READER["talkback"] = on
+    screen_reader_stop()
     if on:
         adb("shell", "pm", "revoke", "com.google.android.marvin.talkback", "android.permission.POST_NOTIFICATIONS")
         adb("shell", "pm", "set-permission-flags", "com.google.android.marvin.talkback",
@@ -5112,7 +5211,7 @@ def talkback_questions():
             tag = "video-heard-" + shell
             go(BASE + "/asks?" + tag)
             asked("/asks?" + tag)
-            page, menu_at = middle(screen_parts().get("page")), middle(see_named("shell", "Menu"))
+            page, menu_at = middle(page_part()), middle(see_named("shell", "Menu"))
             adb("logcat", "-c")
             talkback(True)
             time.sleep(8)
@@ -5238,7 +5337,7 @@ def typing_as_a_site_asks():
         launch()
         go(BASE + "/typing-asks")
         asked("/typing-asks")
-        tap(middle(screen_parts().get("page")))
+        tap(middle(page_part()))
         words = lambda t: "wants to use your camera" in (t or "")
         check("web: a page asks while its field is typed in", see("shell", text=words) is not None)
         answers = lambda: [s for s in served if s.startswith("/said?typing-answer=")]
@@ -5394,7 +5493,7 @@ def page_paints():
     go(BASE + "/paint")
     asked("/paint")
     time.sleep(2)
-    left, top, right, _ = box(screen_parts()["page"])
+    left, top, right, _ = box(page_part())
     at = ((left + right) // 2, top + 60)
     near = lambda c, want: all(abs(a - b) < 10 for a, b in zip(c, want))
     drawn = until(lambda: near(pixel_at(*at), (0xe8, 0xf2, 0xf2)) or None, 5)
@@ -5690,7 +5789,7 @@ def passkeys_on_the_phone():
         if sheet is not None:
             # Android 10's check is a secure screen, whose picture comes back empty: its
             # words are kept beside it, as Android's tree has them.
-            out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+            out = screen_xml()
             words = [w for n in ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")]).iter("node") for w in (n.get("text"), n.get("content-desc")) if w]
             with open("%s/passkey-check-%s.txt" % (OUT, title.split()[0].lower()), "w") as f:
                 f.write("\n".join(words) + "\n")
@@ -5829,7 +5928,7 @@ def scans_a_code():
         return until(lambda: system_node(text=text), timeout)
 
     def screen():
-        return adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        return screen_xml()
 
     def computer_sheet(title, timeout=30):
         """The sheet of no tab, by its title: the native shell's own, or the web shell's page."""
@@ -6253,7 +6352,9 @@ def page_renderer_dies():
     # (docs/crash-and-error-reports.md).
     reports = lambda: set(re.findall(r"project-b-report-[\w.-]+\.txt", adb("shell", "ls", "/sdcard/Download/")))
     had = reports()
-    tap(middle(first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details"))))
+    # Not the moment it is drawn: a tap that quick did nothing (2026-12-28).
+    time.sleep(1)
+    tap(middle(until(lambda: first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details")))))
     allow_every_log(10)
     in_report = lambda words: first(lambda: find("page", text=words), lambda: find("page", label=words))
     check("the crashed page's Details opens the Report tab, which says nothing has been sent",
@@ -6344,7 +6445,7 @@ def desktop_site_both_ways():
                 node = desktop_item(False)
                 # What Android read, to tell an app's missing state from the test's wrong node.
                 with open(OUT + "/" + picture + ".xml", "w") as f:
-                    f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+                    f.write(screen_xml())
         finally:
             if web:
                 talkback(False)
@@ -6378,7 +6479,7 @@ def desktop_site_both_ways():
     row = until(lambda: first(lambda: find("shell", label="Desktop site"), lambda: find("shell", text="Desktop site")), 10) if lock is not None else None
     if row is None:
         with open(OUT + "/17g-desktop-site-sheet.xml", "w") as f:
-            f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+            f.write(screen_xml())
     shot("17g-desktop-site-sheet")
     check("the site's sheet has a Desktop site row", row is not None)
     key(4)
@@ -7962,7 +8063,7 @@ def paste_in_a_page():
               repr(page_field().get("text")))
     key(4)  # The keyboard.
     before = len(served)
-    tap(middle(see("page", text="Read it")))
+    tap(middle(still(lambda: find("page", text="Read it"))))
     until(lambda: any(x.startswith("/read-text") for x in served[before:]), 10)
     read = [x for x in served[before:] if x.startswith("/read-text")]
     check("a page's own button can't read the clipboard by script", read == ["/read-text?NotAllowedError"], str(read))
@@ -8510,7 +8611,7 @@ def video_as_its_tab_is_left():
                 at = small()
                 time.sleep(4)
                 tap((at[0] + int(12 * density), at[1] + int(12 * density)))
-                out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+                out = screen_xml()
                 boxes = {n: tuple(map(int, m.groups())) for n in ("Close", "Go to tab", "Pause", "Mute")
                          for m in [re.search(r'content-desc="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % n, out)] if m}
                 if len(boxes) == 4:
@@ -9935,13 +10036,14 @@ def system_button(text, timeout=10):
     """A button of Android's own on screen, outside our pages, by its words, as a sheet or a
     question the system shows has, any case, ’ read as '; None when none shows in time."""
     def look():
-        out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        out = screen_xml()
         if "</hierarchy>" not in out:
             return None
         root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
         said = lambda n: (n.get("text") or "").replace("\u2019", "'").lower()
         return next((n for n in root.iter("node") if said(n) == text.lower()), None)
-    return until(look, timeout)
+    # In place, not on its way in: Android 17 dropped a tap that quick on its log question.
+    return still(look, timeout)
 
 
 def browser_role_holders():
