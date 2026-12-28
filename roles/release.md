@@ -80,3 +80,7 @@ Sudipta, 2026-12-25: "we can move fast and break things more". This replaces the
   restart check, its files on the release's tag, then Pages again until linux.json names it.
 - Read every hand-over's file list as well as its names (`git diff --stat`): a vitest cache in
   `shell/src/apps/node_modules` passed a names grep and broke a gate's shell build (2026-11-26).
+- A branch goes off GitHub once its work is on main: `git push origin --delete <branch>`, after
+  `git merge-base --is-ancestor origin/<branch> origin/main`. GitHub only: the local branch and its
+  worktree stay with their session. `web-features-research` stays, as docs/web-features.md links
+  to it. 851 had piled up by 2026-12-28.
