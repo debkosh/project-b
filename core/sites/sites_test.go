@@ -260,6 +260,26 @@ func TestOriginIsTheEnginesForm(t *testing.T) {
 	}
 }
 
+// Every sandboxed frame has the origin "null", whatever site it is on: an answer kept for it
+// would be an answer for them all, so it is asked nothing and refused.
+func TestAFrameWithNoSiteOfItsOwnIsRefused(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	m.Set("null", ClipboardRead, Allow)
+	id := engine.PermissionID(0)
+	for _, k := range Kinds {
+		// A download after a press goes with no question, as anywhere.
+		if !k.Requested || !k.Askable || k.Name == Downloads {
+			continue
+		}
+		id++
+		ask(m, id, 1, "null", true, k.Name)
+		want(t, got, id, D)
+	}
+	if id < 5 || len(m.Prompts()) != 0 {
+		t.Fatalf("%d kinds tried, prompts %+v", id, m.Prompts())
+	}
+}
+
 func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 	locationHere(t, false)
 	m, _, got := setup(t, t.TempDir())

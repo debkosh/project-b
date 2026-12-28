@@ -732,6 +732,9 @@ app may use the camera, stays the system's.
 asking: `clipboard-write`, `screen-wake-lock`, `sensors` and `persistent-storage`. Every other
 kind is denied without asking until it gets a row.
 
+**A frame with no site of its own**, as a sandboxed one, is refused every kind the person is
+asked about, with no question, as in Chrome.
+
 **Reading the clipboard** may give a site a password, so it always asks, and only from a press
 in the page: with none, the page is refused and no question shows. A frame from another site
 asks in its own name, and only where the page around it lets it (`allow="clipboard-read"`).
