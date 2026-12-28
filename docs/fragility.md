@@ -3770,9 +3770,11 @@ the item's partition list before and after the update.
   2 orders of 12 the page got by.
 - **Seam:** uBO's scripts are written for one script a page; our groups make it two or more.
 - **Fix:** the list build has the helper hold its own state (`tools/lists/own-state.mjs`). It
-  reaches the apps with the lists, with no update of the app.
+  reaches the apps with the lists, with no update of the app. The app's library then puts each
+  group's script in a function of its own (`in_own_scope`, `core/blocking/lib/src/lib.rs`), so
+  no helper of one group can take another's name.
 - **Why it was missed:** the blocker's tests give a page the scripts of one group. Of some 25,000
   sites the lists have script rules for, 11 get the helper from both groups.
 - **Guard:** `tools/lists/own_state_test.mjs`, two scripts with such a helper in one page; and
   each build of the lists runs uBO's own twice in one page, and keeps the published resources
-  if it fails.
+  if it fails. In the library, `each_groups_script_has_a_scope_of_its_own`.

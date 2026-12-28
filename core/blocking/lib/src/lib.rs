@@ -108,7 +108,7 @@ impl Blocker {
             procedural.extend(r.procedural_actions);
             exceptions.extend(r.exceptions);
             if !r.injected_script.is_empty() {
-                scripts.push(r.injected_script);
+                scripts.push(in_own_scope(&r.injected_script));
             }
             generichide |= r.generichide;
         }
@@ -154,6 +154,14 @@ pub struct Query {
     pub classes: Vec<String>,
     #[serde(default)]
     pub ids: Vec<String>,
+}
+
+/// A group's script in a function of its own, as the page runs every group's in the one scope:
+/// two groups bring copies of the same helpers, and the second's would take the first's names
+/// (docs/fragility.md, "The blocker's own scripts broke a page between them"). The page can't
+/// see them there either.
+fn in_own_scope(script: &str) -> String {
+    format!("(function () {{\n{script}\n}}).call(this);")
 }
 
 fn sorted(set: HashSet<String>) -> Vec<String> {
@@ -408,6 +416,32 @@ mod tests {
         assert!(b.load("untrusted", &compile(&[rules], &[true])));
         let page = b.page("https://site.test/");
         assert!(page["scripts"][0].as_str().unwrap_or("").contains("trusted-x"));
+    }
+
+    #[test]
+    fn each_groups_script_has_a_scope_of_its_own() {
+        use adblock::resources::{MimeType, ResourceType};
+        use base64::Engine as _;
+        let b = Blocker::new();
+        *b.resources.lock().unwrap() = vec![Resource {
+            name: "helper.js".into(),
+            aliases: vec![],
+            kind: ResourceType::Mime(MimeType::ApplicationJavascript),
+            content: base64::engine::general_purpose::STANDARD.encode("function helper() { helper.state = 1; } // the end"),
+            dependencies: vec![],
+            permission: PermissionMask::default(),
+        }];
+        for group in ["ads", "trackers"] {
+            assert!(b.load(group, &compile(&[b"site.test##+js(helper)\n"], &[])));
+        }
+        let page = b.page("https://site.test/");
+        let scripts = page["scripts"].as_array().unwrap();
+        assert_eq!(scripts.len(), 2);
+        for s in scripts {
+            let s = s.as_str().unwrap();
+            assert!(s.starts_with("(function () {\n") && s.ends_with("\n}).call(this);"), "{s}");
+            assert!(s.contains("function helper()"), "{s}");
+        }
     }
 
     #[test]
