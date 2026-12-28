@@ -38,8 +38,8 @@ to these when it asks for a slot:
 2. **A Dev goes out** once the feature's own tests, one start and one update pass. No full mock or
    phone run before it, unless the engine or Chromium changed: then one Mac run and one phone.
 3. **The full runs are Sunday's,** the mock, the Mac and all four phones, on main as it is.
-4. **A Stable is a Dev that has been out about a day** with nothing from rule 1, plus the update and
-   launch checks on its own files.
+4. **A Stable is a published Dev's app code, whatever its age,** with nothing from rule 1 known about
+   it, plus the update and launch checks on its own files.
 5. **A one-off isn't repeated to explain it.** It goes on the list of small flaws, one line in
    `~/PW_TOOLS/project-b-flaws.md` on this Mac, where every session may add. Nobody looks into it the
    same day.

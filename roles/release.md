@@ -39,8 +39,8 @@ Sudipta, 2026-12-25: "we can move fast and break things more". This replaces the
 - **A Dev goes out** as soon as the feature's own tests, one start and one update pass. No full
   mock or phone run before it. When the engine or Chromium changed: one Mac run and one phone.
 - **One feature per Dev,** out when it's ready. No batches to wait for.
-- **A Stable is a Dev that has been out about a day** with nothing from the first rule: no gate
-  of its own, only the update and launch checks on its own files.
+- **A Stable is a published Dev's app code, whatever its age,** with nothing from the first rule
+  known about it: no gate of its own, only the update and launch checks on its own files.
 - **The full runs are Sunday's,** on main as it is, and the tester's. They hold no release.
 - **Fix forward or revert.** A one-off failure isn't repeated to explain it; it goes on the
   tester's list of small flaws.
