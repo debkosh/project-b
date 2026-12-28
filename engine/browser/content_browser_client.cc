@@ -63,6 +63,7 @@
 #include "project_b/engine/browser/events.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "third_party/blink/public/mojom/badging/badging.mojom.h"
+#include "third_party/blink/public/mojom/webshare/webshare.mojom.h"
 #include "third_party/blink/public/mojom/persistent_renderer_prefs.mojom.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "ui/native_theme/native_theme.h"
@@ -72,6 +73,7 @@
 #include "base/posix/global_descriptors.h"
 #include "content/public/browser/posix_file_descriptor_info.h"
 #include "project_b/engine/android/descriptors.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #else
 #include "base/no_destructor.h"
 #include "project_b/engine/browser/devtools.h"
@@ -582,6 +584,14 @@ void ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
 #endif
   // navigator.setAppBadge, which chat and mail pages call. It has no feature to turn off.
   map->Add<blink::mojom::BadgeService>(&badges::BindForFrame);
+#if BUILDFLAG(IS_ANDROID)
+  // navigator.share: WebShare.java's.
+  map->Add<blink::mojom::ShareService>(
+      [](content::RenderFrameHost* frame,
+         mojo::PendingReceiver<blink::mojom::ShareService> receiver) {
+        frame->GetJavaInterfaces()->GetInterface(std::move(receiver));
+      });
+#endif
   // The line wrap box on a view-source: page.
   map->Add<blink::mojom::PersistentRendererPrefsService>(
       &DropReceiver<content::RenderFrameHost*,

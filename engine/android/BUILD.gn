@@ -129,6 +129,9 @@ source_set("browser") {
     "//components/printing/browser/print_to_pdf",
     "//components/printing/common:mojo_interfaces",
     "//components/printing/renderer",
+    # ShareParams.java calls its url_utils for every link shared.
+    "//components/web_distiller/core",
+    "//services/service_manager/public/cpp",
     "//components/services/print_compositor",
     "//components/services/print_compositor/public/mojom",
     "//components/services/storage/public/mojom",
@@ -293,6 +296,42 @@ android_library("oskit_java") {
   proguard_configs = [ "//project_b/oskit/android/proguard.flags" ]
 }
 
+# Chromium's code for navigator.share, compiled here: its own targets bring every text and picture
+# of Chrome's interface, 25 MB of the APK. ShareHelper reads two values, res/values/webshare.xml's.
+android_library("webshare_java") {
+  _share = "//components/browser_ui/share/android/java/src/org/chromium/components/browser_ui/share"
+  _webshare = "//components/browser_ui/webshare/android/java/src/org/chromium/components/browser_ui/webshare"
+  sources = [
+    "$_share/ShareHelper.java",
+    "$_share/ShareImageFileUtils.java",
+    "$_share/ShareParams.java",
+    "$_webshare/BlobReceiver.java",
+    "$_webshare/ShareServiceImpl.java",
+    "$_webshare/SharedFileCollator.java",
+  ]
+  resources_package = "org.chromium.components.browser_ui.share"
+  deps = [
+    ":resources",
+    "//base:base_java",
+    "//base:tristate_java",
+    "//build/android:build_java",
+    "//components/embedder_support/android:util_java",
+    "//components/web_distiller/core/android:web_distiller_core_java",
+    "//content/public/android:content_java",
+    "//mojo/public/java:system_java",
+    "//mojo/public/java/system:system_impl_java",
+    "//mojo/public/mojom/base:base_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
+    "//third_party/androidx:androidx_core_core_java",
+    "//third_party/blink/public/mojom:android_mojo_bindings_java",
+    "//third_party/jni_zero:jni_zero_java",
+    "//ui/android:ui_java",
+    "//url:gurl_java",
+    "//url:url_java",
+    "//url/mojom:url_mojom_gurl_java",
+  ]
+}
+
 android_resources("resources") {
   sources = [
     "res/drawable-anydpi-v26/icon.xml",
@@ -309,6 +348,7 @@ android_resources("resources") {
     "res/drawable/video_sound.xml",
     "res/values/ids.xml",
     "res/values/styles.xml",
+    "res/values/webshare.xml",
     "res/xml/updates.xml",
   ]
 }
@@ -401,6 +441,7 @@ android_library("java") {
   deps = [
     ":chromium_version_constant",
     ":resources",
+    ":webshare_java",
     "//base:base_java",
     "//base:process_launcher_java",
     "//build/android:build_java",
@@ -420,6 +461,7 @@ android_library("java") {
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_core_core_java",
     "//services/service_manager/public/java:service_manager_java",
+    "//third_party/blink/public/mojom:android_mojo_bindings_java",
     "//third_party/blink/public/mojom:authenticator_mojo_bindings_java",
     "//third_party/jni_zero:jni_zero_java",
     "//ui/accessibility:ax_base_java",
@@ -453,6 +495,7 @@ android_library("java") {
     "java/dev/projectb/browser/PushReceiver.java",
     "java/dev/projectb/browser/Pushes.java",
     "java/dev/projectb/browser/ScanActivity.java",
+    "java/dev/projectb/browser/WebShare.java",
     _chromium_version_java,
   ]
 }

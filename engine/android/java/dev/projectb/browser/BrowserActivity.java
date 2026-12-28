@@ -51,6 +51,7 @@ public final class BrowserActivity extends Activity {
         OsKit.attach(this);
         // A page's passkey requests are ours to answer (docs/passkeys.md).
         Passkeys.register();
+        WebShare.register(this);
         if (!forPush) {
             String data = PathUtils.getDataDirectory();
             String[] added =

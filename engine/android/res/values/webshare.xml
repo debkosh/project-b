@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Chromium's ShareHelper reads (engine/android/BUILD.gn, webshare_java). -->
+<resources>
+    <!-- The share sheet's title, which Android 10 and later replace with their own. -->
+    <string name="share_link_chooser_title">Share via</string>
+    <dimen name="share_preview_favicon_size">48dp</dimen>
+</resources>

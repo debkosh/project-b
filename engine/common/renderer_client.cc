@@ -14,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "content/public/renderer/render_thread.h"
@@ -29,6 +30,7 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/platform/web_isolated_world_info.h"
+#include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_css_origin.h"
@@ -766,6 +768,11 @@ void RendererClient::RenderThreadStarted() {
   content::RenderThread::Get()->AddObserver(rules.get());
   Reporter::Get().Start();
   blocker_client::Start();
+#if BUILDFLAG(IS_ANDROID)
+  // navigator.share, which Blink leaves off for an app with no share service: ours is
+  // WebShare.java.
+  blink::WebRuntimeFeatures::EnableWebShare(true);
+#endif
   // The page scripts' worlds and the blocker's watcher's, named for whoever looks at a
   // page's worlds.
   blink::WebIsolatedWorldInfo forms_world;

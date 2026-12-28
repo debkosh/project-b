@@ -141,14 +141,15 @@
     "name": "Web Share",
     "rank": 3090,
     "what": "A site's Share button that opens the phone's own share sheet.",
-    "now": {"all": "Not there."},
+    "now": {"mac": "Not there.", "linux": "Not there."},
     "api": "navigator.share(), navigator.canShare()",
     "interface": {"name": "blink.mojom.ShareService", "scope": ["frame"]},
-    "status": {"mac": "absent", "linux": "absent", "android": "absent"},
-    "why": "Only Chrome's renderer turns it on, and there is no share sheet behind it",
+    "status": {"mac": "absent", "linux": "absent", "android": "works"},
+    "why": "On Android Chromium's own share service opens Android's sheet, after a press; a computer has no sheet behind it here",
     "needs": ["binder", "prompt"],
-    "probe": [{"name": "share", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "navigator.share({url: location.href})"}],
-    "test": ["probe:share"]
+    "owner": "engine/android/java/dev/projectb/browser/WebShare.java:WebShare",
+    "probe": [{"name": "share", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "resolved:true"}, "call": "navigator.canShare({url: location.href})"}],
+    "test": ["probe:share", "check:drive_android page_share"]
   },
   {
     "id": "web-printing",
