@@ -49,6 +49,7 @@ action chosen. Go runs it.
 | `link`, `linkText` | The link pressed on, and its words |
 | `src`, `media` | An image's address, or another medium's, and which: `image`, `video`, `audio` |
 | `selection` | The text selected |
+| `misspelt`, `suggestions` | On the Mac, the misspelt word pressed on, and macOS's words for it |
 | `editable` | The press was in a field, for cut, copy, paste and select all |
 | `actions` | What can run here: `{id, title, group, enabled}`, and `actions` of its own for a submenu |
 | `thumb` | A phone's picture of the image pressed, a PNG data URL; Go sends the menu again with it once the engine has fetched it |
@@ -60,6 +61,7 @@ shell may give an id an icon, or leave it out.
 |---|---|
 | `link` | `link.newTab` Open Link in New Tab, `link.workspace` Open Link in Workspace (a submenu, `link.workspace.<id>` per other workspace), `link.newWindow` Open Link in New Window, `link.copy` Copy Link, `link.saveAs` Save Link As…; on a phone, in place of Save Link As, `link.copyText` Copy Link Text, `link.download` Download Link and `link.share` Share Link |
 | `image` | `image.newTab` Open Image in New Tab, `image.saveAs` Save Image As…, `image.copyAddress` Copy Image Address; on a phone, in place of Save Image As, `image.download` Download Image, `image.copy` Copy Image and `image.share` Share Image |
+| `spelling` | On the Mac, over the rest when the press was on a misspelt word: `spelling.0` and on, a suggestion each, or `spelling.none` No Suggestions, disabled ([Spelling](#spelling)) |
 | `selection` | `selection.copy` Copy, `selection.search` Search for "…" |
 | `edit` | `edit.undo`, `edit.redo`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.selectAll` |
 | `extension` | `extension.<extension>.<item>`: a row for each extension with items for the press, after the browser's own ([extensions.md](extensions.md)). It has the extension's name, `from`, and its `icon`, which every shell shows (without one, the name's first letter), as its title may be anything, and an item of its submenu can have a `type`, `checkbox` or `radio` with `checked`, or `separator` |
@@ -96,6 +98,23 @@ as a PNG in the profile's `shared` folder, which the FileProvider serves. Copy I
 on the clipboard as a content URI; Share Image offers it to the chooser as an image. For the sheet's
 head, Go fetches the image the same way at 120 pixels and sends the menu again with it as `thumb`,
 since a shell page loads no image from the web. The `shared` folder is emptied at each start.
+
+
+## Spelling
+
+A misspelt word typed in a site's page gets a red underline, from the system's own checker, with
+no dictionaries of ours (`engine/browser/spelling.h`).
+
+- **On a Mac** macOS checks it. A right-click on the word puts macOS's suggestions over the
+  menu's usual rows.
+- **On Android** what you type in a page's field goes to the spell checker chosen in Android's
+  settings, often the keyboard's own app, as it does from other apps. What that app does with it
+  is up to that app. A tap on the word shows its suggestions, in Chromium's own list.
+- **On Linux** nothing is checked yet: it would need dictionaries.
+
+Chrome's online spelling service isn't in the app. A password is never checked, even where a page
+asks for it or shows it as plain text. A page can turn checking off for a field, with
+`spellcheck="false"`. The app's own pages aren't checked.
 
 ## Downloads
 

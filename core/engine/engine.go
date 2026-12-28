@@ -524,6 +524,9 @@ type Engine interface {
 	// CopyImage puts the image file at path on the system's clipboard: Android's. Nothing
 	// on the Mac, whose menus don't offer it.
 	CopyImage(path string)
+	// ReplaceMisspelling puts word in place of the misspelt one the last right click in tab's
+	// page was on. The page has the keyboard.
+	ReplaceMisspelling(tab TabID, word string)
 	// PublishFile hands a finished file in the downloads folder to the system: a finished
 	// download, a stream's MP4, or a file Go put there itself, such as a saved crash report.
 	// On a phone it is copied into the shared Downloads, DownloadPublished saying where, and
@@ -1375,6 +1378,10 @@ type ContextMenu struct {
 	FrameURL string `json:"frameUrl,omitempty"`
 	FrameID  int    `json:"frameId,omitempty"`
 	Subframe bool   `json:"subframe,omitempty"`
+	// Misspelt is the misspelt word in a field the press was on, and Suggestions the system's
+	// for it, best first.
+	Misspelt    string   `json:"misspelt,omitempty"`
+	Suggestions []string `json:"suggestions,omitempty"`
 }
 
 // HistoryEntry is one entry of a tab's session history: the address it shows and the

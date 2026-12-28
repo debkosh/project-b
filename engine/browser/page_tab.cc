@@ -10,6 +10,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -18,6 +19,7 @@
 #include "build/build_config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/context_menu_params.h"
@@ -76,6 +78,10 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/application_status_listener.h"
 #include "components/embedder_support/android/delegate/html_color_picker_bridge.h"
+#endif
+
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+#include "project_b/engine/browser/spelling.h"
 #endif
 
 namespace project_b {
@@ -1044,6 +1050,12 @@ bool PageTab::HandleContextMenu(content::RenderFrameHost& render_frame_host,
                ? 0
                : render_frame_host.GetFrameTreeNodeId().value());
   args.Bool(params.is_subframe);
+  args.Str(base::UTF16ToUTF8(params.misspelled_word));
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+  args.Str(base::JoinString(spelling::Suggestions(params.misspelled_word), "\n"));
+#else
+  args.Str("");
+#endif
   PBValue result;
   if (hooks::Ask(PB_EVENT_CONTEXT_MENU, args, &result) && result.i != 0) {
     return true;

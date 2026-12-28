@@ -55,6 +55,7 @@ PAGE = {
     "/fs": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';document.documentElement.requestFullscreen().then(()=>document.title='full',e=>document.title=e.name)\">full</button>",
     "/look": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';this.requestPointerLock().then(()=>document.title='held',e=>document.title=e.name)\">look</button><script>document.onpointerlockchange=()=>{if(!document.pointerLockElement)document.title='free'}</script>",
     "/share": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';navigator.mediaDevices.getDisplayMedia({video:true}).then(async s=>{v.srcObject=s;await v.play();document.title='seen '+v.videoWidth+'x'+v.videoHeight+' '+s.getVideoTracks()[0].getSettings().displaySurface},e=>document.title=e.name)\">share</button><video id=v muted></video>",
+    "/spell": "<title>Spelling</title><style>input,textarea{display:block;font-size:30px;width:500px}</style><textarea id=t rows=1></textarea><input id=off spellcheck=false><input id=pw type=password><input id=pwon type=password spellcheck=true><input id=shown type=password spellcheck=true onfocus=\"this.type='text'\">",
     "/keys": "<title>Keys</title><body style='height:100vh' onkeydown='event.preventDefault()'>keys",
     "/steal": "<title>Steal</title><input id=i><script>setTimeout(()=>i.focus(),1500)</script>",
     "/download": "<title>Download</title><a id=a style='font-size:40px' href=/dl>file</a>",
@@ -563,6 +564,73 @@ def a55(app):
     time.sleep(4)
     got = title(app)
     return re.fullmatch(r"seen [1-9]\d+x[1-9]\d+ window", got) is not None, f"getDisplayMedia gave {got!r}"
+
+
+def a56(app):
+    # macOS's own checker, so its own words: only that it offers the plain one for "wrold".
+    go(app, P + "/spell")
+    rows = "[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(e=>e.textContent.trim())"
+    said = []
+    for field, words, wanted in (("t", "hello ", False), ("t", "wrold ", True), ("off", "wrold ", False), ("pw", "wrold ", False), ("pwon", "wrold ", False), ("shown", "wrold ", False)):
+        # A press first: Blink checks no field that only a script put the cursor in.
+        app.js(f"({field}.value='',{field}.style.width='',0)", page=True)
+        d.page_click(app, "#" + field)
+        app.cmd("type", words)
+        # The checker runs once the page is idle.
+        time.sleep(3)
+        # On the word: a press there is on its first letters, not on the field's middle.
+        app.js(f"({field}.style.width='110px',{field}.style.height='',0)", page=True)
+        d.page_click(app, "#" + field, "rightclick")
+        app.wait(f"{rows}.length>0", 5)
+        menu = app.js(rows)
+        at = next((i for i, r in enumerate(menu) if r.startswith("Undo")), None)
+        above = menu[:at]
+        said.append(f"{field} {words.strip()}: {above}")
+        if not wanted:
+            app.cmd("key", "escape")
+            # A password field has rows of its own there, Generate password's.
+            if {"world", "No Suggestions"} & set(above):
+                return False, f"not the usual menu: {'; '.join(said)}"
+        elif "world" not in above:
+            return False, f"no 'world' over the usual rows: {menu}"
+        else:
+            app.js("([...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(e=>e.textContent.trim()==='world').click(),0)")
+            time.sleep(1)
+            if app.js("t.value", page=True).strip() != "world":
+                return False, f"'world' chosen, the field has {app.js('t.value', page=True)!r}"
+        time.sleep(0.5)
+    return True, "; ".join(said)
+
+
+def a57(app):
+    """macOS answers about a word on its own time. An answer dropped as the app ended was fatal
+    to mojo (engine/browser/spelling.cc): 12 quits of 25 crashed with the answer held until 12
+    to 32 ms after the quit, and 1 of 25 with nothing held. So the checker is stopped while
+    a word is typed, and goes on as the app ends. It is the whole Mac's, not the app's: other apps
+    get no spelling for that second."""
+    checker = lambda what: subprocess.run(["killall", what, "AppleSpell"], capture_output=True)
+    codes = []
+    for after in (0.013, 0.013, 0.02, 0.02, 0.025, 0.03, 0.013, 0.025):
+        app = start([P + "/spell"])
+        app.wait("t.id==='t'", page=True)
+        d.page_click(app, "#t")
+        # Lets it go even if this run is killed.
+        later = subprocess.Popen(["sh", "-c", "sleep 10; killall -CONT AppleSpell"])
+        try:
+            checker("-STOP")
+            app.cmd("type", "wrold recieve ")
+            time.sleep(0.8)
+            app.cmd("close")
+            time.sleep(after)
+        finally:
+            checker("-CONT")
+            later.kill()
+        codes.append(app.proc.wait(timeout=20))
+        d.App.running.remove(app)
+    return not any(codes), f"exit codes {codes}"
+
+
+a57.longer = 60
 
 
 def a19(app):
@@ -1117,6 +1185,8 @@ AREAS = [
     (53, "Safe Browsing: a file of a site the malware test list names isn't saved, and the list says it was stopped", a53, (LISTED_HOSTS, "--remote-debugging-port=0")),
     (54, "mouse look: a page holds the mouse after a press, not before, and Escape frees it", a54, ()),
     (55, "screen sharing: a page gets the window picked in macOS's own picker", a55, ("--use-fake-native-screen-capture-picker",)),
+    (56, "spelling: a right click on a misspelt word offers macOS's words over the usual rows, and one chosen takes its place; none in a password field, or one the page turned it off for", a56, ()),
+    (57, "spelling: the app ends cleanly with macOS's answer about a word still to come", a57, ()),
 ]
 
 
@@ -1132,7 +1202,7 @@ def attempt(fn, extra, out):
             f"--ignore-certificate-errors-spki-list={_hf_spki}"]
     try:
         app = None
-        if fn not in (a11, a34, a38):
+        if fn not in (a11, a34, a38, a57):
             app = start(extra, prefs=getattr(fn, "prefs", None))
             app.profile = app.proc.args[1].split("=", 1)[1]
             ready(app)

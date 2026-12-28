@@ -188,7 +188,9 @@ type Engine struct {
 	// sharedText is the text ShareText last offered; copiedImage, the file CopyImage last
 	// put on the clipboard; savedImages, every SaveImage asked, in order.
 	sharedText, copiedImage string
-	savedImages             []SavedImage
+	// respelt is the word ReplaceMisspelling last put in a page.
+	respelt     string
+	savedImages []SavedImage
 	// deleted is what DeleteDownload was given.
 	deleted []string
 	// left is whether the back key left the app, as Android does with no tab to go back

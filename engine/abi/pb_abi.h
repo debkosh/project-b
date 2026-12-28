@@ -189,7 +189,9 @@ typedef enum PBEvent {
                                         // "audio", "canvas", "file", "plugin" or "";
                                         // s: selection, i: in a field; s: the address of
                                         // the frame it was in, i: that frame's id, 0 for
-                                        // the page's own, i: in a frame inside the page.
+                                        // the page's own, i: in a frame inside the page;
+                                        // s: the misspelt word it was on, "" for none,
+                                        // s: the system's suggestions, one on a line.
                                         // Answers i: 1 when
                                         // the app shows a menu of its own, 0 to leave the
                                         // press to the engine
@@ -756,6 +758,9 @@ typedef struct PBEngineCalls {
   // Puts the image file at path on the system's clipboard, as a page's Copy image would:
   // Android's; nothing on the Mac, whose menus don't offer it.
   void (*copy_image)(const char* path);
+  // Puts word in place of the misspelt one the last right click in tab's page was on. The page
+  // has the keyboard.
+  void (*replace_misspelling)(int64_t tab, const char* word);
   // Hands a finished file in the downloads folder to the system: a finished download, a
   // stream's MP4, or a file Go put there itself, such as a saved crash report. On a phone it
   // is copied into the shared Downloads, PB_EVENT_DOWNLOAD_PUBLISHED saying where, and opened

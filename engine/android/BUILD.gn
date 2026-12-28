@@ -101,6 +101,8 @@ source_set("browser") {
   sources = engine_common_sources + engine_browser_sources + [
               "../browser/computer_request.cc",
               "../browser/computer_request.h",
+              "../browser/spelling.cc",
+              "../browser/spelling.h",
               "browser_main_parts_android.cc",
               "descriptors.h",
               "downloads_android.cc",
@@ -129,6 +131,10 @@ source_set("browser") {
     "//components/printing/browser/print_to_pdf",
     "//components/printing/common:mojo_interfaces",
     "//components/printing/renderer",
+    "//components/spellcheck:buildflags",
+    "//components/spellcheck/browser",
+    "//components/spellcheck/common:interfaces",
+    "//components/spellcheck/renderer",
     # ShareParams.java calls its url_utils for every link shared.
     "//components/web_distiller/core",
     "//services/service_manager/public/cpp",
@@ -446,6 +452,7 @@ android_library("java") {
     "//base:process_launcher_java",
     "//build/android:build_java",
     "//components/embedder_support/android:content_view_java",
+    "//components/spellcheck/browser/android:java",
     "//components/embedder_support/android:web_contents_delegate_java",
     "//components/gcm_driver/android:gcm_driver_java",
     "//components/gcm_driver/instance_id/android:instance_id_driver_java",

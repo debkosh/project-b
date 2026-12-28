@@ -792,6 +792,13 @@ void CallCopyImage(const char* path) {
   CopyImageFile(path);
 }
 
+void CallReplaceMisspelling(int64_t tab, const char* word) {
+  CheckMainThread();
+  if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+    contents->ReplaceMisspelling(base::UTF8ToUTF16(word));
+  }
+}
+
 void CallSendToShell(int64_t window, const char* json, size_t length) {
   CheckMainThread();
   g_engine->SendToShell(window, json, length);
@@ -1017,6 +1024,7 @@ const PBEngineCalls* Engine::Calls() {
       .share_text = CallShareText,
       .save_image = CallSaveImage,
       .copy_image = CallCopyImage,
+      .replace_misspelling = CallReplaceMisspelling,
       .publish_file = CallPublishFile,
       .send_to_page = CallSendToPage,
       .set_menu = CallSetMenu,

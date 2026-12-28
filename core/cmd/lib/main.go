@@ -102,6 +102,7 @@ static inline void call_fetch(const PBEngineCalls* c, int64_t fetch, const char*
 }
 static inline void call_cancel_fetch(const PBEngineCalls* c, int64_t fetch) { c->cancel_fetch(fetch); }
 static inline void call_copy_image(const PBEngineCalls* c, const char* path) { c->copy_image(path); }
+static inline void call_replace_misspelling(const PBEngineCalls* c, int64_t tab, const char* word) { c->replace_misspelling(tab, word); }
 static inline const PBContentHooks* call_content_hooks(const PBEngineCalls* c) { return c->content_hooks ? c->content_hooks() : NULL; }
 static inline void call_set_subscribed(const PBContentHooks* h, int32_t hook, int on) { h->set_subscribed(hook, on); }
 static inline void call_post_wakeup(const PBEngineCalls* c) { c->post_wakeup(); }
@@ -694,6 +695,12 @@ func (e *nativeEngine) CopyImage(path string) {
 	p := C.CString(path)
 	defer C.free(unsafe.Pointer(p))
 	C.call_copy_image(e.calls, p)
+}
+
+func (e *nativeEngine) ReplaceMisspelling(tab engine.TabID, word string) {
+	w := C.CString(word)
+	defer C.free(unsafe.Pointer(w))
+	C.call_replace_misspelling(e.calls, C.int64_t(tab), w)
 }
 
 func (e *nativeEngine) PublishFile(path, mime string) {

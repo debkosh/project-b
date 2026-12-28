@@ -55,6 +55,20 @@ func (e *Engine) CopyImage(path string) {
 	e.copiedImage = path
 }
 
+// ReplaceMisspelling keeps the word, as the page would show it.
+func (e *Engine) ReplaceMisspelling(tab engine.TabID, word string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.respelt = word
+}
+
+// Respelt is the word ReplaceMisspelling last put in a page, or "".
+func (e *Engine) Respelt() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.respelt
+}
+
 // SharedText is the text ShareText last offered, or "".
 func (e *Engine) SharedText() string {
 	e.mu.Lock()

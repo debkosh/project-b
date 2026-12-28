@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"projectb/commands"
@@ -235,6 +236,14 @@ func (c *contextMenus) actions(t tabs.Tab, cm engine.ContextMenu) []menuAction {
 		}
 		add("image", "image.copyAddress", "Copy Image Address", true)
 	}
+	if cm.Misspelt != "" {
+		for i, word := range cm.Suggestions {
+			add("spelling", "spelling."+strconv.Itoa(i), word, true)
+		}
+		if len(cm.Suggestions) == 0 {
+			add("spelling", "spelling.none", "No Suggestions", false)
+		}
+	}
 	selected := strings.TrimSpace(cm.Selection) != ""
 	if cm.Editable {
 		add("edit", "edit.undo", "Undo", true)
@@ -278,6 +287,12 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 		c.e.Edit(cmd)
 	}
 	switch {
+	case strings.HasPrefix(id, "spelling."):
+		if i, err := strconv.Atoi(strings.TrimPrefix(id, "spelling.")); err == nil {
+			// As in edit: the page gets the keyboard back first.
+			c.e.FocusTab(c.a.Tabs.WindowOf(m.Tab), m.Tab)
+			c.e.ReplaceMisspelling(m.Tab, m.Suggestions[i])
+		}
 	case strings.HasPrefix(id, "extension."):
 		// What it opens may want the keyboard; until then the page has it back.
 		c.e.FocusTab(c.a.Tabs.WindowOf(m.Tab), m.Tab)

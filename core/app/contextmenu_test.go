@@ -245,3 +245,28 @@ func TestCopyAddressCopiesTheAddressOfThePageInFront(t *testing.T) {
 		t.Fatalf("on History the clipboard = %q", got)
 	}
 }
+
+// A press on a misspelt word offers the system's words for it above the usual rows, and one
+// chosen takes its place; on a word spelt right the menu is the usual one.
+func TestAMisspeltWordOffersTheSystemsWords(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.show(1)
+	usual := ids(r.rightClick(`{"editable":true,"selection":"words"}`))
+	if slices.ContainsFunc(usual, func(id string) bool { return strings.HasPrefix(id, "spelling.") }) {
+		t.Fatalf("a word spelt right offers %v", usual)
+	}
+	menu := r.rightClick(`{"editable":true,"selection":"wrods","misspelt":"wrods","suggestions":["words","rods"]}`)
+	if got := ids(menu); !slices.Equal(got, append([]string{"spelling.0", "spelling.1"}, usual...)) {
+		t.Fatalf("menu = %v", got)
+	}
+	r.choose(menu, "spelling.1")
+	if got := r.e.Respelt(); got != "rods" {
+		t.Fatalf("the page got %q", got)
+	}
+	none := r.rightClick(`{"editable":true,"selection":"qqxz","misspelt":"qqxz"}`)
+	if got := ids(none); !slices.Equal(got, append([]string{"spelling.none"}, usual...)) {
+		t.Fatalf("with no words for it, menu = %v", got)
+	}
+}

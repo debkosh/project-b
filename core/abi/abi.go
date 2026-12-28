@@ -187,7 +187,10 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		tab := engine.TabID(r.int())
 		m := engine.ContextMenu{X: r.float(), Y: r.float(), Link: r.str(), LinkText: r.str(),
 			Src: r.str(), Media: r.str(), Selection: r.str(), Editable: r.bool(),
-			FrameURL: r.str(), FrameID: int(r.int()), Subframe: r.bool()}
+			FrameURL: r.str(), FrameID: int(r.int()), Subframe: r.bool(), Misspelt: r.str()}
+		if list := r.str(); list != "" {
+			m.Suggestions = strings.Split(list, "\n")
+		}
 		if linksAndImagesOnly && m.Link == "" && m.Src == "" {
 			return yes(false), true
 		}

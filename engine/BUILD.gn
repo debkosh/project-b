@@ -152,6 +152,7 @@ source_set("common") {
     "//components/crash/core/common:crash_key",
     "//v8",
     "//components/printing/renderer",
+    "//components/spellcheck:buildflags",
     "//components/services/print_compositor",
     "//components/services/print_compositor/public/mojom",
     "//content/public/app",
@@ -168,6 +169,13 @@ source_set("common") {
     "//ui/base",
     "//url",
   ]
+
+  if (is_mac) {
+    deps += [
+      "//components/spellcheck/renderer",
+      "//services/service_manager/public/cpp",
+    ]
+  }
 
   # In a build with extensions, every process knows the chrome-extension: scheme and
   # which APIs exist, a renderer runs //extensions' bindings and content scripts, and a
@@ -223,6 +231,8 @@ source_set("browser") {
       "browser/printing_mac.mm",
       "browser/screen_share_mac.cc",
       "browser/screen_share.h",
+      "browser/spelling.cc",
+      "browser/spelling.h",
       "browser/video_window.h",
       "browser/video_window_mac.mm",
       "browser/window_mac.mm",
@@ -250,6 +260,7 @@ source_set("browser") {
     "//components/printing/browser/headless",
     "//components/printing/browser/print_to_pdf",
     "//components/printing/common:mojo_interfaces",
+    "//components/spellcheck:buildflags",
     "//components/services/storage/public/mojom",
     "//printing",
     "//printing/mojom",
@@ -298,6 +309,10 @@ source_set("browser") {
     "//url",
   ]
   if (is_mac) {
+    deps += [
+      "//components/spellcheck/browser",
+      "//components/spellcheck/common:interfaces",
+    ]
     frameworks = [
       "AppKit.framework",
       "Cocoa.framework",

@@ -7,6 +7,7 @@
 #include "build/build_config.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/version_info/version_info_with_user_agent.h"
+#include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -94,6 +95,10 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "components/performance_manager/embedder/binders.h"
 #include "components/performance_manager/embedder/performance_manager_registry.h"
+#endif
+
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+#include "project_b/engine/browser/spelling.h"
 #endif
 
 namespace project_b {
@@ -591,6 +596,9 @@ void ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
          mojo::PendingReceiver<blink::mojom::ShareService> receiver) {
         frame->GetJavaInterfaces()->GetInterface(std::move(receiver));
       });
+#endif
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+  map->Add<spellcheck::mojom::SpellCheckHost>(&spelling::Bind);
 #endif
   // The line wrap box on a view-source: page.
   map->Add<blink::mojom::PersistentRendererPrefsService>(

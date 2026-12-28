@@ -9,12 +9,14 @@
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/json/string_escape.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "content/public/renderer/render_thread.h"
@@ -48,6 +50,14 @@
 #include "net/url_request/redirect_info.h"
 #include "project_b/engine/common/block_rules.h"
 #include "project_b/engine/common/print_helper.h"
+
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+#include "components/spellcheck/renderer/spellcheck.h"
+#include "components/spellcheck/renderer/spellcheck_provider.h"
+#include "services/service_manager/public/cpp/local_interface_provider.h"
+#include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_form_control_element.h"
+#endif
 #include "services/network/public/cpp/resource_request.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/platform/url_loader_throttle_provider.h"
@@ -757,6 +767,43 @@ class PageParts : public content::RenderFrameObserver, public mojom::BlockerFram
 
 }  // namespace
 
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+namespace {
+
+// SpellCheck asks here for Chrome's dictionaries: we have none, the system's checker has its own.
+class NoInterfaces : public service_manager::LocalInterfaceProvider {
+ public:
+  void GetInterface(const std::string& name,
+                    mojo::ScopedMessagePipeHandle pipe) override {}
+};
+
+// Blink leaves a password field out, unless the page asks for it with spellcheck="true": then
+// it would send the password itself, on Android to another app. Here it never goes, nor once the
+// page shows it as plain text: checking is off while such a field has the keyboard, and Blink
+// checks an input only while it has.
+class SpellChecks : public SpellCheckProvider {
+ public:
+  SpellChecks(content::RenderFrame* frame, SpellCheck* spell_check)
+      : SpellCheckProvider(frame, spell_check), spell_check_(spell_check) {}
+
+ private:
+  bool IsSpellCheckingEnabled() const override {
+    const auto field = render_frame()
+                           ->GetWebFrame()
+                           ->GetDocument()
+                           .FocusedElement()
+                           .DynamicTo<blink::WebFormControlElement>();
+    return spell_check_->IsSpellcheckEnabled() &&
+           !(field && field.FormControlTypeForAutofill() ==
+                          blink::mojom::FormControlType::kInputPassword);
+  }
+
+  const raw_ptr<SpellCheck> spell_check_;
+};
+
+}  // namespace
+#endif
+
 RendererClient::RendererClient() {
   block_rules::SetFromCommandLine(*base::CommandLine::ForCurrentProcess());
 }
@@ -795,6 +842,12 @@ void RendererClient::RenderFrameCreated(content::RenderFrame* render_frame) {
   new PageScripts(render_frame);
   new PageParts(render_frame);
   printing::Attach(render_frame);
+#if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
+  // The red underlines (browser/spelling.h). One SpellCheck for the process, as Chrome has it.
+  static base::NoDestructor<NoInterfaces> none;
+  static base::NoDestructor<SpellCheck> spell_check(none.get());
+  new SpellChecks(render_frame, spell_check.get());
+#endif
 }
 
 void RendererClient::RunScriptsAtDocumentStart(content::RenderFrame* render_frame) {

@@ -997,12 +997,13 @@
     "name": "Spell check",
     "rank": 2110,
     "what": "Underlines misspelt words as you type.",
-    "now": {"all": "Not there yet."},
+    "now": {"mac": "macOS checks what you type. Right-click a word for its suggestions.", "linux": "Not there yet.", "android": "The spell checker you chose in Android checks what you type. Tap a word for its suggestions."},
     "api": "Red underlines in text fields",
     "interface": {"name": "spellcheck.mojom.SpellCheckHost", "scope": ["frame"]},
-    "status": {"mac": "absent", "linux": "absent", "android": "absent"},
-    "why": "Spell checking is Chrome's, on both its sides",
-    "needs": ["build"]
+    "status": {"mac": "works", "linux": "absent", "android": "works"},
+    "why": "The Mac and Android have a checker of their own; Linux would need dictionaries",
+    "needs": ["build"],
+    "test": ["basics:56", "basics:57", "check:drive_android page_spelling"]
   },
   {
     "id": "autofill",

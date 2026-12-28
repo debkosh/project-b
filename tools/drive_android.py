@@ -4873,6 +4873,51 @@ def page_share():
         check("and left, the page hears nothing was shared: a " + what, until(lambda: find("page", text=lambda t: "ended AbortError" in (t or "")), 10) is not None, shown_words("page")[:200])
 
 
+PAGES["/spell-page"] = """<title>Spelling</title><meta name=viewport content='width=device-width'>
+<textarea id=t rows=2 style='font-size:32px;width:95%'></textarea><p id=said style='font-size:24px'>empty</p>
+<input id=shown type=password spellcheck=true style='font-size:32px;width:95%' onfocus="this.type='text'">
+<script>for(const f of document.querySelectorAll('textarea,input'))f.oninput=()=>document.getElementById('said').textContent=f.id+' has '+f.value.trim()</script>"""
+
+
+def page_spelling():
+    """A misspelt word typed in a page is checked by the checker Android has set, and a tap on it
+    offers that checker's words; the one tapped takes its place."""
+    launch()
+    go(BASE + "/spell-page")
+    asked("/spell-page")
+    field = middle(see("page", kind=FIELD))
+    tap(field)
+    time.sleep(2)
+    type_text("wrold ")
+    check("the page has the word as typed", until(lambda: find("page", text="t has wrold"), 10) is not None, shown_words("page")[:200])
+    time.sleep(4)
+    shot("page-spelling")
+    left, top, right, bottom = box(see("page", kind=FIELD))
+    tap((left + 60, top + 40))
+    # Chromium's own list, a window over the page.
+    listed = lambda: next((n for n in re.findall(r'<node [^>]*text="world"[^>]*>', screen_xml())), None)
+    offered = until(listed, 15)
+    shot("page-spelling-list")
+    check("a tap on it offers the checker's word", offered is not None, shown_words("page")[:200])
+    if offered is not None:
+        left, top, right, bottom = map(int, re.findall(r"\d+", re.search(r'bounds="([^"]*)"', offered).group(1)))
+        tap(((left + right) // 2, (top + bottom) // 2))
+        check("and the word tapped takes its place", until(lambda: find("page", text="t has world"), 10) is not None, shown_words("page")[:200])
+    # A password never goes to the checker, not even one its page asks to check and shows as
+    # plain text: the same word there has no list.
+    secret = lambda: [n for n in screen_parts()["page"].iter("node") if n.get("class") == FIELD][-1]
+    tap(middle(secret()))
+    time.sleep(2)
+    type_text("wrold ")
+    check("a shown password's field has the word as typed", until(lambda: find("page", text="shown has wrold"), 10) is not None, shown_words("page")[:200])
+    time.sleep(4)
+    left, top, right, bottom = box(secret())
+    tap((left + 60, (top + bottom) // 2))
+    time.sleep(3)
+    shot("page-spelling-password")
+    check("and a tap on it offers nothing", listed() is None and find("page", text="shown has wrold") is not None)
+
+
 def page_permissions():
     """What a page gets without asking, and the one thing it asks for (docs/daily-driver.md,
     "Permissions"): the screen kept on while it shows, its saved data kept, the phone's motion;
@@ -10652,7 +10697,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

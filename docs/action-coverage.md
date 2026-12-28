@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**296 actions and messages, 288 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**297 actions and messages, 289 with a test, 8 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -13,13 +13,13 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `copy-address.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `app.about` About Project B | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go`, `menu-bar.cjs` and 1 more |
 | `app.checkUpdate` Check for Updates… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `imports.cjs` |
-| `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `memory_test.go`, `extension-marked.cjs` and 10 more |
+| `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `memory_test.go`, `extension-marked.cjs` and 12 more |
 | `app.hide` Hide Project B | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `commands_test.go` |
 | `app.hideOthers` Hide Others | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit hides the other apps |
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
 | `app.quit` Quit Project B | menu bar | **no** | `leaving_test.go`, `menu_test.go`, `barmenu_test.go`, `commands_test.go` and 3 more |
-| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `devtools_window_test.go`, `menu_test.go` and 31 more |
+| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `devtools_window_test.go`, `menu_test.go` and 32 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.favorite` Add to Favorites | menu bar, arshell | yes | `arshell.cjs`, `drive_first_app.py` |
@@ -50,7 +50,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `edit.pasteAndMatchStyle` Paste and Match Style | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit's editing command, sent to the focused field |
 | `edit.redo` Redo | menu bar, keys (arshell, chrome, firefox, project-b), arshell, mnshell, ui | yes | `app_test.go`, `contextmenu_test.go`, `drive_first_app.py` |
 | `edit.selectAll` Select All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `contextmenu_test.go`, `barmenu_test.go` |
-| `edit.undo` Undo | menu bar, keys (arshell, chrome, firefox, project-b), arshell, mnshell, ui | **no** | `contextmenu_test.go`, `extension_notifications_test.go` |
+| `edit.undo` Undo | menu bar, keys (arshell, chrome, firefox, project-b), arshell, mnshell, ui | yes | `contextmenu_test.go`, `extension_notifications_test.go`, `check_basics.py` |
 | `find.next` Find Next | menu bar, keys (arshell, chrome, firefox, project-b), arshell, mnshell, ui | yes | `find_test.go`, `shellmenu_test.go`, `drive_first_app.py` |
 | `find.open` Find… | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, mkshell | yes | `find_test.go`, `shellmenu_test.go`, `shell-contract.cjs`, `pbshell.cjs` and 1 more |
 | `find.previous` Find Previous | menu bar, keys (arshell, chrome, firefox, project-b), arshell, mnshell, ui | yes | `drive_first_app.py` |
@@ -173,6 +173,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `editBookmark` | page:bookmarks | **no** | `pages_test.go` |
 | `editGroup` | arshell, mkshell, mwshell, pbshell, ui | **no** | `app_test.go`, `closed-sound.cjs`, `tmshell.cjs` |
 | `editWorkspace` | arshell, mkshell, mwshell, page:settings | **no** | `app_test.go` |
+| `extensionAnswerPrompt` | mkshell | **no** | `extensions_test.go` |
 | `findBrowsers` | page:settings, page:welcome, ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
 | `findClose` | mkshell | **no** | `find_test.go` |
 | `findNext` | mkshell | **no** | `find_test.go` |
