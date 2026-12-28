@@ -15,7 +15,7 @@ interface for a full web renderer, so that one day the renderer can be swapped t
 <p>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/layers.jpg">
-  <img src="docs/readme/clip.webp" width="100%" alt="One browser in four looks: Standard with its tabs down the side in groups, Curve with pinned tabs and folders, Terminal with three pages in splits, and Fox with a row of tabs. Then the window comes apart into its three layers: the shell, the core and the renderer.">
+  <img src="docs/readme/clip.webp" width="100%" alt="The app on a Mac. The shell is picked from the View menu, Standard, Curve, Terminal, Fox, then Minimal, while a film keeps playing in the page. Then one site signed in twice in two workspaces, tabs split side by side, the Command Bar hiding the sidebar, a video floating over another tab, and the window coming apart into its three layers: the shell, the core and the renderer.">
 </picture>
 </p>
 

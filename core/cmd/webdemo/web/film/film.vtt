@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00.400 --> 00:04.400
+Project B is a unique experiment in building a browser with swappable parts.
+
+00:05.300 --> 00:09.100
+So, I've got a film playing here. Now watch what happens when I swap the shell.
+
+00:10.000 --> 00:12.900
+Everything around the page changes, and the film just keeps going.
+
+00:17.250 --> 00:20.050
+Here I'm signed in at home. One click, and I'm at work.
+
+00:20.300 --> 00:21.800
+Same site, different account.
+
+00:22.600 --> 00:24.950
+Now let me drag a tab in, right next to this one.
+
+00:25.300 --> 00:26.600
+And one more, below it.
+
+00:27.750 --> 00:30.400
+I can swap the shell again, and my split stays put.
+
+00:31.000 --> 00:33.800
+I can also just type what I want. Let's hide the sidebar.
+
+00:35.250 --> 00:38.800
+Back to the film. If I go to another tab, it comes along with me.
+
+00:39.900 --> 00:44.150
+And that's the idea: a shell, a core and a renderer, each its own part.
+
+00:44.450 --> 00:46.200
+Try it, and tell me what breaks.

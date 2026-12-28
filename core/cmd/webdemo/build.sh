@@ -43,7 +43,7 @@ grep -q 'src="os.js"' "$OUT/os.html" && grep -q 'window.html?window=' "$OUT/os.j
 sed 's|<head>|<head><script src="shim.js"></script>|' "$HERE/web/page.html" > "$OUT/mock-page.html"
 # The Stable version it names: VERSION, as the Pages workflow gives it, else the repo's.
 VERSION=${VERSION:-$(cat "$CORE/../VERSION")} perl -pi -e 's/\{\{VERSION\}\}/$ENV{VERSION}/g' "$OUT/mock-page.html" "$OUT/index.html"
-cp -R "$HERE/web/shots" "$OUT/"
+cp -R "$HERE/web/shots" "$HERE/web/film" "$OUT/"
 # The shells' ids, names and words, which the homepage and the tour read.
 cp "$CORE/shells/registry.json" "$OUT/shells.json"
 

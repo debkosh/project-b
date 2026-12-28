@@ -68,6 +68,9 @@ h1 { font-size: clamp(26px, 3.4vw, 40px); line-height: 1.08; margin: 14px auto 1
 .version .chip { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--ink); margin-right: 6px; }
 
 /* Sections */
+.film { margin: clamp(48px, 7vw, 80px) 0 0; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-big); }
+.film figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
 section { padding: clamp(64px, 10vw, 120px) 0 0; }
 .head { max-width: 680px; margin-bottom: clamp(28px, 4vw, 44px); }
 h2 { font-size: clamp(22px, 2.5vw, 28px); line-height: 1.15; margin: 12px 0 14px; letter-spacing: -0.025em; font-weight: 720; }
@@ -254,6 +257,13 @@ h3.sub + .lead { margin-bottom: 16px; }
     <p class="version"><span class="chip mono">Stable {{VERSION}}</span><a href="https://github.com/debkosh/project-b/releases">Dev builds and older releases</a></p>
   </div>
 
+  <figure class="film">
+    <video src="film/film.mp4" poster="film/poster.jpg" width="1280" height="720" controls muted playsinline preload="none" aria-label="The app in 47 seconds: shells switched from the menu while a film plays, one site signed in twice in two workspaces, tabs split side by side, the Command Bar hiding the sidebar, a video floating over another tab, and the window coming apart into shell, core and renderer.">
+      <track kind="captions" srclang="en" label="English" src="film/film.vtt">
+    </video>
+    <figcaption>The app on a Mac, in 47 seconds. Turn the sound on to hear it explained.</figcaption>
+  </figure>
+
   <section id="proof" class="reveal">
     <div class="head">
       <span class="eyebrow">01 · The proof</span>
@@ -395,6 +405,24 @@ try {
   first.parentNode.prepend(first);
   first.parentNode.append(alts);
 } catch (e) {}
+
+// The film plays, muted, while its middle is in view, and is fetched only then. With reduced
+// motion, or once the reader has paused it, it waits for them.
+const film = document.querySelector('.film video');
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let held = false;
+  new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) film.pause();
+    else if (!held) film.play().catch(() => {});
+  }, { threshold: 0.5 }).observe(film);
+  // Paused with its middle in view, it was the reader, or the end.
+  film.addEventListener('pause', () => {
+    const r = film.getBoundingClientRect();
+    const middle = (r.top + r.bottom) / 2;
+    held = middle > 0 && middle < innerHeight;
+  });
+  film.addEventListener('play', () => { held = false; });
+}
 
 // The shapes: each shell's picture, taken from this demo, light or dark as the reader's is.
 // The desktop's shells, their names and words, are the registry's (shells.json, copied in by
