@@ -107,6 +107,8 @@
 
   // watch follows the pointer in one document, whose point is offset from the window's.
   // A press holds whatever it began on, so a move with a button down changes nothing.
+  // The wheel's listener isn't passive: Safari then asks the page what the wheel is over.
+  // Else it scrolls the topmost frame, the shell, whatever its pointer-events say.
   function watch(target, offset) {
     for (const type of ['pointermove', 'pointerdown', 'wheel']) {
       target.addEventListener(type, (e) => {
@@ -114,7 +116,7 @@
         const o = offset();
         pointer = { x: e.clientX + o.x, y: e.clientY + o.y };
         route();
-      }, { capture: true, passive: true });
+      }, { capture: true, passive: type !== 'wheel' });
     }
   }
   const origin = () => ({ x: 0, y: 0 });
