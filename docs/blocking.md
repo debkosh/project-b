@@ -427,7 +427,10 @@ So the package is split by list, and a list that changed sends only its change:
   patched the same way: put together as Brave does, from pinned commits of uBlock Origin
   (its redirect resources, read by adblock-rust's assembler, and its scriptlets, read with
   node, `tools/lists/ubo-scriptlets.mjs`) and of Brave's `dist/resources.json`
-  (`core/blocking/lib/examples/resources.rs`).
+  (`core/blocking/lib/examples/resources.rs`). One is changed on the way, uBO's
+  `proxy-apply.fn`: a page gets one script for each group, in one scope, and that helper's
+  second copy broke the first's (`tools/lists/own-state.mjs`, [fragility.md](fragility.md)).
+  Each build runs it twice in one page, and publishes no resources if that goes wrong.
 - **Trusted lists.** uBO's `trusted-*` scriptlets set cookies and rewrite what a page
   fetches, so, as uBO allows only its own lists to use them, only a list the catalogue marks
   `trusted`, one all of whose sources are uBO's or Brave's own, may; the library compiles

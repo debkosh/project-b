@@ -3756,3 +3756,23 @@ the item's partition list before and after the update.
 - **Why it was missed:** the design said "our icon or a link" puts the video back in its page, as
   if both were one, and the tests came back by the icon alone.
 - **Guard:** drive_android's video_as_the_app_is_left: a link in another app while the video floats.
+
+## The blocker's own scripts broke a page between them, 2026-12-28
+
+- **Seen:** on Android, a page stayed on its loading picture for good. The panel said 0 blocked
+  on this page. Stable 0.3.20 had it too; on Android 16 it stuck 6 times of 6, and
+  opened 5 of 5 with Block ads off.
+- **Cause:** a page gets one script for each group of lists, here Ads and Trackers, in one scope.
+  Each brought uBO's helper `proxyApplyFn`, which keeps its state on itself and finds it by its
+  own name. The second took the name, so the first's stand-in for `Function.prototype.toString`
+  found the second's state, where the function it stands for is itself. Reading any function's
+  text then ended in "Maximum call stack size exceeded". The rules run in a random order, and in
+  2 orders of 12 the page got by.
+- **Seam:** uBO's scripts are written for one script a page; our groups make it two or more.
+- **Fix:** the list build has the helper hold its own state (`tools/lists/own-state.mjs`). It
+  reaches the apps with the lists, with no update of the app.
+- **Why it was missed:** the blocker's tests give a page the scripts of one group. Of some 25,000
+  sites the lists have script rules for, 11 get the helper from both groups.
+- **Guard:** `tools/lists/own_state_test.mjs`, two scripts with such a helper in one page; and
+  each build of the lists runs uBO's own twice in one page, and keeps the published resources
+  if it fails.

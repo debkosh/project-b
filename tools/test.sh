@@ -141,6 +141,7 @@ mock() {
     run "the blocker's library, libpbblock's C interface and a snapshot across a swap (core/blocking/lib)" sh -c 'cd core/blocking/lib && PATH="$HOME/.cargo/bin:$PATH" cargo test --locked'
     run "the blocking lists against Brave's catalogue (tools/lists-vs-brave.py)" python3 -I tools/lists/lists_vs_brave_test.py
     run "the lists release keeps a list one run after its manifest (tools/lists/prune.sh)" tools/lists/prune_test.sh
+    run "two of the blocker's scripts in one page each keep their own state (tools/lists/own-state.mjs)" node tools/lists/own_state_test.mjs
     run "the translation models' mirror (tools/translatemodels, docs/translate.md)" go -C tools/translatemodels test ./...
     [ -n "$BUILT" ] && run "Go managers, with $BUILT, under the race detector" go -C core test -race -tags "sqlite_fts5,$BUILT" -skip "$quiet" ./...
     run "Go's core passes go vet as Android builds it (tools/vet-android.sh)" tools/vet-android.sh "sqlite_fts5${BUILT:+,$BUILT}"
