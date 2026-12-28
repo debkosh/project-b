@@ -6,9 +6,9 @@
   import Sheet from './Sheet.svelte';
   import { groupLabel } from './groups.js';
 
-  // A card's menu, from a long press on it in the switcher: Mute Tab while it plays, Add to group, which lists the
-  // groups of its workspace and New group, Remove from group while it is in one, and Close.
-  let { tab, group, groups, onclose, onadd, onnewgroup, onremove, onclosetab } = $props();
+  // A card's menu, from a long press on it in the switcher: Rename, Mute Tab while it plays, Add to
+  // group, which lists the groups of its workspace and New group, Remove from group while it is in one, and Close.
+  let { tab, group, groups, onclose, onrename, onadd, onnewgroup, onremove, onclosetab } = $props();
   let adding = $state(false);
 </script>
 
@@ -27,6 +27,12 @@
         <span class="name">New group</span>
       </button>
     {:else}
+      {#if tab.url}
+        <button class="row" role="menuitem" onclick={onrename}>
+          <Icon name="edit" />
+          <span class="name">Rename</span>
+        </button>
+      {/if}
       {#if soundOf(tab)}
         <button class="row" role="menuitem" onclick={() => { toggleMute(tab); onclose(); }}>
           <Icon name={tab.muted ? 'sound' : 'muted'} />

@@ -738,9 +738,9 @@ class SoundButton(context: Context, palette: Palette, tab: JSONObject, private v
     }
 }
 
-/** What a tab is called: its title, else its address's host, else New Tab, as the SDK's tabLabel. */
+/** What a tab is called: the name the person gave it, else its title, else its address's host, else New Tab, as the SDK's tabLabel. */
 fun tabLabel(tab: JSONObject): String {
-    val title = tab.optString("title")
+    val title = tab.optString("name").ifEmpty { tab.optString("title") }
     if (title.isNotEmpty()) return title
     val url = tab.optString("url")
     if (url.isNotEmpty()) return siteOf(url) ?: url

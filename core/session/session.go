@@ -52,10 +52,11 @@ type Node struct {
 	Sizes []float64 `json:"sizes,omitempty"`
 }
 
-// Tab is one tab: its address, title and workspace, and its group's id, "" for none.
+// Tab is one tab: its address, title, the name the person gave it, and workspace, and its group's id, "" for none.
 type Tab struct {
 	URL       string `json:"url"`
 	Title     string `json:"title,omitempty"`
+	Name      string `json:"name,omitempty"`
 	Workspace string `json:"workspace"`
 	Group     string `json:"group,omitempty"`
 }

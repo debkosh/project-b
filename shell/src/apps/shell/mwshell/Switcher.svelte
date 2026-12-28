@@ -45,7 +45,7 @@ import { hostName } from '@/names.js';
   const inWorkspace = (tab) => (tab.workspace || '') === workspace;
   const words = $derived(query.trim().toLowerCase());
   // The shown workspace's tabs whose title or address has what was typed (filter.js).
-  const found = $derived(new Set(find(go.tabs.filter(inWorkspace), (tab) => [tabLabel(tab), tab.url || ''], words).map((tab) => tab.id)));
+  const found = $derived(new Set(find(go.tabs.filter(inWorkspace), (tab) => [tabLabel(tab), tab.title, tab.url || ''], words).map((tab) => tab.id)));
   const matches = (tab) => !words || found.has(tab.id);
   // Closed, it goes back to the tabs, and typing looks through them.
   $effect(() => {

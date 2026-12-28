@@ -26,6 +26,7 @@ export function tabMenu(tab) {
   // (fitSplits).
   if (pinned) items.push(...pinChoices(state.pins.find((p) => p.id === tab.pin)), { label: 'Unpin Tab', run: () => unpin(tab.pin), action: 'tab.pin' });
   else if (tab.url && !tab.page) items.push({ label: 'Pin Tab', run: () => pinTab(tab.id), action: 'tab.pin' });
+  if (!pinned && tab.url) items.push({ label: 'Rename…', run: () => send({ t: 'askTabName', id: tab.id }), action: 'tab.rename' });
   if (soundOf(tab)) items.push({ label: tab.muted ? 'Unmute Tab' : 'Mute Tab', run: () => toggleMute(tab), action: 'tab.mute' });
   if (sleeps(state, tab)) items.push({ label: 'Put Tab to Sleep', run: () => sleepTab(tab) });
   if (tab.url) {

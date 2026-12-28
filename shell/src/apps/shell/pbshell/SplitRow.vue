@@ -55,7 +55,7 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
         <SoundBadge :tab="p.tab" :narrow="p.named" :inside="tabs.length > 4" />
         <span v-if="waiting(p.tab)" class="waiting" title="Waiting for an answer"></span>
       </span>
-      <span v-if="p.named" class="name" :class="{ muted: !p.tab.title }">{{ tabLabel(p.tab) }}</span>
+      <span v-if="p.named" class="name" :class="{ muted: !p.tab.name && !p.tab.title }">{{ tabLabel(p.tab) }}</span>
       <SoundMark v-if="p.named" :tab="p.tab" />
       <button v-if="p.named" class="close" type="button" :aria-label="`Close ${tabLabel(p.tab)}`" @click.stop="send({ t: 'closeTab', id: p.tab.id })">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>

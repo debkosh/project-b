@@ -270,3 +270,63 @@ func TestAWindowOfOnlyOurPagesComesBackWithANewTab(t *testing.T) {
 		t.Fatalf("the tabs are %q", got)
 	}
 }
+
+func TestATabsNameStaysThroughARestartACloseAndACopyAndAnEmptyOneGivesTheTitleBack(t *testing.T) {
+	dir := t.TempDir()
+	r := start(t, dir)
+	r.visit("https://a.test/")
+	named := func(r *rig, id any, want string) {
+		t.Helper()
+		r.waitForTab(func(tab map[string]any) bool {
+			got, _ := tab["name"].(string)
+			return tab["id"] == id && got == want && tab["title"] == "Mock a.test"
+		})
+	}
+	r.shell(`{"t":"renameTab","id":1,"text":"  Rota  "}`)
+	named(r, float64(1), "Rota")
+	r.stop()
+
+	again := start(t, dir)
+	defer again.stop()
+	labels := func() (out []string) {
+		again.onMain(func() {
+			for _, tab := range again.a.Tabs.All() {
+				out = append(out, tab.Label())
+			}
+		})
+		return out
+	}
+	if got := labels(); len(got) != 1 || got[0] != "Rota" {
+		t.Fatalf("after a restart the tabs are called %v", got)
+	}
+	var id engine.TabID
+	again.onMain(func() { id = again.a.Tabs.ActiveIn(1) })
+	named(again, float64(id), "Rota")
+	again.onMain(func() {
+		again.a.Tabs.Duplicate()
+		id = again.a.Tabs.ActiveIn(1)
+	})
+	for _, typed := range []string{"rota", "mock a"} {
+		again.shell(`{"t":"suggest","id":7,"kinds":["tab"],"text":"` + typed + `"}`)
+		rows, _ := again.waitFor(func(m map[string]any) bool { return m["t"] == "suggestions" })["items"].([]any)
+		if !slices.ContainsFunc(rows, func(row any) bool {
+			m := row.(map[string]any)
+			return m["kind"] == "tab" && m["title"] == "Rota"
+		}) {
+			t.Errorf("%q finds %v", typed, rows)
+		}
+	}
+	if got := labels(); len(got) != 2 || got[1] != "Rota" {
+		t.Fatalf("with a copy the tabs are called %v", got)
+	}
+	again.onMain(func() {
+		again.a.Tabs.Close(id)
+		again.a.Commands.Run("tab.reopenClosed")
+		id = again.a.Tabs.ActiveIn(1)
+	})
+	if got := labels(); len(got) != 2 || got[0] != "Rota" || got[1] != "Rota" {
+		t.Fatalf("with the copy reopened the tabs are called %v", got)
+	}
+	again.shell(fmt.Sprintf(`{"t":"renameTab","id":%d,"text":" "}`, id))
+	named(again, float64(id), "")
+}

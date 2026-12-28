@@ -36,7 +36,9 @@ type Tab struct {
 	Workspace string `json:"workspace"`
 	URL       string `json:"url"`
 	Title     string `json:"title"`
-	Loading   bool   `json:"loading"`
+	// Name is what the person called the tab, "" while they haven't: shown for its title.
+	Name    string `json:"name,omitempty"`
+	Loading bool   `json:"loading"`
 	// Progress is how far the load has got, 0 to 1.
 	Progress float64 `json:"progress"`
 	Blocked  bool    `json:"blocked"`
@@ -1233,12 +1235,24 @@ func (m *Manager) Duplicate() {
 	}
 	id := m.eng.DuplicateTab(t.ID)
 	c := m.add(id, m.windowOf[t.ID])
-	c.URL, c.Workspace, c.Page = t.URL, t.Workspace, t.Page
+	c.URL, c.Workspace, c.Page, c.Name = t.URL, t.Workspace, t.Page, t.Name
 	if t.Group != "" {
 		m.join(id, t.Group, t.ID)
 	}
 	m.Activate(id)
 }
+
+// Rename gives a tab a name of the person's, shown for its page's title wherever it goes; an
+// empty one gives the title back.
+func (m *Manager) Rename(id engine.TabID, name string) {
+	if t := m.tabs[id]; t != nil {
+		t.Name = strings.TrimSpace(name)
+		m.changed(t)
+	}
+}
+
+// Label is what a list calls the tab: its name, or its page's title.
+func (t Tab) Label() string { return cmp.Or(t.Name, t.Title) }
 
 // Open opens URLs no page here led to, as another app's links, in new tabs of the window in
 // front, and shows the last. They open at New Tab's end, as any new tab does (NewTabsFirst),

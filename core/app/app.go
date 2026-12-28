@@ -432,6 +432,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.dialogs = &pageDialogs{a: a, e: e, list: []pageDialog{}}
 	a.dialogs.passkeys = &passkeyCards{p: a.dialogs, waiting: map[engine.DialogID]pageDialog{}, own: map[engine.DialogID]*ownPasskey{}}
 	a.Shell.AddPart(a.dialogs.shellPart())
+	a.Tabs.OnClosed(a.dialogs.tabClosed)
 	a.leavings = &leavings{a: a, e: e, probes: map[*probe]bool{}}
 	a.otherCopies = cfg.OtherCopies
 	a.Shell.AddPart(a.leavings.shellPart())

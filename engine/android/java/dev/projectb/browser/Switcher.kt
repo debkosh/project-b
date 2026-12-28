@@ -158,11 +158,11 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         // What was typed as it was typed, in a title or an address; only when no tab here has
         // it, every word of it, in any order, a typo forgiven.
         val typed = query.trim().lowercase()
-        fun exactly(t: JSONObject) = tabLabel(t).lowercase().contains(typed) || t.optString("url").lowercase().contains(typed)
+        fun exactly(t: JSONObject) = tabLabel(t).lowercase().contains(typed) || t.optString("title").lowercase().contains(typed) || t.optString("url").lowercase().contains(typed)
         val exact = tabs.any { it.optString("workspace") == workspace && exactly(it) }
         fun matches(t: JSONObject): Boolean {
             if (exact) return exactly(t)
-            val text = (tabLabel(t) + " " + t.optString("url")).lowercase()
+            val text = (tabLabel(t) + " " + t.optString("title") + " " + t.optString("url")).lowercase()
             return words.all { it.containsMatchIn(text) }
         }
         first = 0L

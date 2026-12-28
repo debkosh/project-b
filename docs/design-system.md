@@ -375,8 +375,22 @@ draws, opened at the pointer, so the shells that want the default look share
   Running an item closes the menu first, and focus goes back to what had it.
 - **Items** follow one order per context, the most used first: for a link, Open link in
   new tab, in a tab group, in a workspace, in a new window, then Copy link and Save link
-  as; for a tab, New tab below, Duplicate, Pin, Add to tab group, Move to workspace, Move
+  as; for a tab, New tab below, Duplicate, Rename, Pin, Add to tab group, Move to workspace, Move
   to new window, then the closing ones. A shell lists only what Go can run today.
+
+### A tab's own name
+
+A person may name a tab. The name stands wherever its title does, and a search of the tabs finds
+both. It goes with the tab: over a restart, into Recently Closed, a copy, another workspace and a
+pin. An empty name gives the page's title back.
+
+- **On a desktop:** Rename Tab…, and Rename… in a tab's own menu, ask in the dialog of a page's
+  prompt, titled "Rename tab" with no site's name, over the page in front. A tab behind is
+  neither shown nor woken for it. Enter renames, Escape leaves all as it was.
+- **On a phone:** Rename is the first row of a card's menu; the sheet turns into the field, with
+  the page's own title in grey while it is empty.
+
+A pinned tab goes by its pin's name, renamed in its row.
 
 ### The saved passwords list
 

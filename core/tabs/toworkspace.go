@@ -73,5 +73,6 @@ func (m *Manager) toWorkspace(id engine.TabID, workspace string) {
 		m.arrange(w)
 		m.listChanged()
 	}
+	m.Rename(there, t.Name)
 	m.close(id, false)
 }

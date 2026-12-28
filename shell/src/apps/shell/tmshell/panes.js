@@ -63,10 +63,11 @@ export const chips = computed(() => {
 });
 
 // nameOf is what a window's chip calls it: its tab group's name when it has one, else the
-// host of the pane it shows, else that pane's label.
+// name the person gave the pane it shows, else the host of the pane it shows, else that pane's label.
 function nameOf(first, current) {
   const group = first.group && state.groups?.find((g) => g.id === first.group);
   if (group?.name) return group.name;
+  if (current.name) return current.name;
   try {
     const host = hostName(current.url);
     if (host) return host;

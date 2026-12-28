@@ -8370,6 +8370,50 @@ def closed_in_the_switcher():
             use_shell("")
 
 
+def rename_a_tab():
+    """Rename, the first row of a card's menu, in both Mobile shells: the card has the new name,
+    still has it once the app has started again, and an empty one gives the page's title back."""
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+
+            def rename(called, name):
+                press("Tabs")
+                x, y = middle(see("shell", label="Close " + called))
+                long_press((x - 400, y))  # The row itself, beside its ×.
+                tap(middle(see("shell", text="Rename")))
+                see("shell", text="Cancel")
+                shot("77-rename-a-tab-" + shell)
+                key(67)  # The name now is all chosen, so one press of Delete empties it.
+                if name:
+                    type_text(name)
+                tap(middle(see("shell", text="Save")))
+
+            rename("Page A", "Night rota")
+            check(shell + ": the card has the name given it",
+                  until(lambda: find("shell", label="Close Night rota"), 10) is not None, "the shell says %s" % shown_words("shell")[:300])
+            shot("78-renamed-tab-" + shell)
+            time.sleep(3)  # The tabs are written.
+            adb("shell", "am", "force-stop", PACKAGE)
+            # Not launch, which starts with no tabs.
+            until(lambda: PACKAGE + "_zygote" not in adb("shell", "ps", "-A", "-o", "NAME"))
+            start_app(["shell", "am", "start", "-W", "-n", PACKAGE + "/" + ACTIVITY, "--ez", "skip-welcome", "true"])
+            see("shell", timeout=60, label="Menu")
+            see("page", label="to b")
+            rename("Night rota", "")
+            check(shell + ": it keeps it over a restart, and an empty name gives the title back",
+                  until(lambda: find("shell", label="Close Page A"), 10) is not None, "the shell says %s" % shown_words("shell")[:300])
+        except Exception:
+            stopped_here("rename_a_tab", "rename_a_tab-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def tabs_field():
     """The Tabs page's field, and what a hold on the bar gives there and on one of our pages, in
     both Mobile shells (docs/ux-guide.md, "The Tabs page owns the bar"), with the bar at the foot
@@ -10517,7 +10561,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

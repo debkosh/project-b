@@ -170,3 +170,64 @@ func TestASignInPasswordLeavesNoTrace(t *testing.T) {
 		}
 	}
 }
+
+// Rename Tab asks over the page in front, whichever tab it names, and shows or wakes no other.
+func TestRenameTabAsksOverThePageInFrontAndTakesTheAnswer(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.shell(`{"t":"newTab","text":"https://b.test/"}`)
+	r.waitForTab(func(tab map[string]any) bool { return tab["id"] == float64(2) && tab["title"] == "Mock b.test" })
+	asked := func(tab float64, now string) string {
+		t.Helper()
+		d := r.dialogs(func(l []any) bool { return len(l) == 1 })[0].(map[string]any)
+		if d["kind"] != "prompt" || d["title"] != "Rename tab" || d["tab"] != tab || d["defaultText"] != now || d["ok"] != "Rename" {
+			t.Fatalf("dialog = %v", d)
+		}
+		return fmt.Sprintf("%.0f", d["id"])
+	}
+	named := func(want string) {
+		t.Helper()
+		r.e.Settle()
+		r.onMain(func() {
+			if tab, _ := r.a.Tabs.Get(1); tab.Name != want {
+				t.Fatalf("the tab's name is %q, not %q", tab.Name, want)
+			}
+			if r.a.Tabs.ActiveIn(1) != 2 {
+				t.Fatal("renaming a tab behind showed it")
+			}
+		})
+	}
+	answer := func(id, name string, ok bool) {
+		r.shell(fmt.Sprintf(`{"t":"answerDialog","id":%s,"ok":%v,"text":%q}`, id, ok, name))
+		r.dialogs(func(l []any) bool { return len(l) == 0 })
+	}
+	for _, s := range []struct {
+		now, typed string
+		ok         bool
+		want       string
+	}{
+		{"Mock a.test", "Mock a.test", true, ""},
+		{"Mock a.test", "Rota", true, "Rota"},
+		{"Rota", "Else", false, "Rota"},
+		{"Rota", "Mock a.test", true, ""},
+		{"Mock a.test", "Rota", true, "Rota"},
+		{"Rota", "", true, ""},
+	} {
+		r.shell(`{"t":"askTabName","id":1}`)
+		answer(asked(2, s.now), s.typed, s.ok)
+		named(s.want)
+	}
+
+	// The action asks about the tab in front, and asking of another takes its place.
+	r.shell(`{"t":"run","text":"tab.rename"}`)
+	asked(2, "Mock b.test")
+	r.shell(`{"t":"askTabName","id":1}`)
+	r.dialogs(func(l []any) bool { return len(l) == 0 })
+	asked(2, "Mock a.test")
+	r.shell(`{"t":"closeTab","id":1}`)
+	r.dialogs(func(l []any) bool { return len(l) == 0 })
+	if got := r.e.DialogAnswers(); len(got) != 0 {
+		t.Fatalf("the engine heard %v", got)
+	}
+}

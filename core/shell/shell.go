@@ -323,6 +323,8 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		} else if m.tabs.WindowOf(id) != 0 && slices.Contains(m.window.Windows(), to) {
 			m.tabs.Move(id, to, max(0, min(c.Index, len(m.tabs.AllIn(to)))))
 		}
+	case "renameTab":
+		m.tabs.Rename(engine.TabID(c.ID), c.Text)
 	case "noticeAction":
 		// What the person chose on a tab's notice: the tab by id, the action by text.
 		m.tabs.NoticeAction(engine.TabID(c.ID), c.Action)

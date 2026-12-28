@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -26,7 +27,7 @@ func (a *App) suggestSources() suggest.Sources {
 		}
 		out := make([]suggest.Tab, len(all))
 		for i, t := range all {
-			out[i] = suggest.Tab{ID: int64(t.ID), Title: t.Title, URL: t.URL, Detail: names[t.Workspace]}
+			out[i] = suggest.Tab{ID: int64(t.ID), Title: t.Title, Name: t.Name, URL: t.URL, Detail: names[t.Workspace]}
 		}
 		return out
 	}
@@ -42,7 +43,7 @@ func (a *App) suggestSources() suggest.Sources {
 			var out []suggest.Closed
 			for _, c := range a.closed {
 				if c.Tab != nil {
-					out = append(out, suggest.Closed{Title: c.Tab.Title, URL: c.Tab.URL})
+					out = append(out, suggest.Closed{Title: cmp.Or(c.Tab.Name, c.Tab.Title), URL: c.Tab.URL})
 				}
 			}
 			return out

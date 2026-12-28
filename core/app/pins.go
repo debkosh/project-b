@@ -153,6 +153,9 @@ func (a *App) pinTab(id engine.TabID) string {
 		return ""
 	}
 	p := a.Pins.Add(t.Workspace, t.URL, t.Title, t.Favicon)
+	if t.Name != "" {
+		a.Pins.Rename(p.ID, t.Name)
+	}
 	a.Tabs.Bind(id, p.ID)
 	return p.ID
 }

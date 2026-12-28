@@ -6,7 +6,7 @@ import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { soundPaths } from '@/ui/soundPaths.js';
 import ContextMenu from '@/ui/ContextMenu.vue';
 import { moveInSplit, separate, takeOut } from '@/ui/splitActions.js';
-import { keyLabel, openPin, pinTab, send, state, unpin } from '@/sdk/vue.js';
+import { keyLabel, openPin, pinTab, send, state, tabLabel, unpin } from '@/sdk/vue.js';
 import { groupLabel } from './groups.js';
 import { closeMenu, menu } from './menu.js';
 import { choices, folderChoices } from './pins.js';
@@ -23,6 +23,7 @@ const tab = computed(() => (menu.kind === 'tab' ? state.tabs.find((t) => t.id ==
 const pin = computed(() => (menu.kind === 'pin' ? state.pins.find((p) => p.id === menu.id) || null : null));
 
 const icons = {
+  rename: '<path d="M3 13l.7-2.8 7-7a1.4 1.4 0 0 1 2 2l-7 7zM9.5 4.4l2 2"/>',
   duplicate: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1 1 0 0 0 9.5 2.5h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
   group: '<rect x="2" y="4" width="8" height="8" rx="1.5"/><path d="M12 5v6M14 6.5v3"/>',
   workspace: '<circle cx="8" cy="8" r="5.5"/>',
@@ -70,6 +71,7 @@ const items = computed(() => {
         : []),
     { label: 'Duplicate Tab', icon: icons.duplicate, key: keyLabel('tab.duplicate'), run: onTab(t, { t: 'run', text: 'tab.duplicate' }) },
     ...(own && inSidebar ? choices(own) : []),
+    ...(t.pin || !t.url ? [] : [{ label: 'Rename…', icon: icons.rename, key: keyLabel('tab.rename'), run: () => send({ t: 'askTabName', id: t.id }) }]),
     // Go pins a web tab with an address: not a tab of ours, nor one with nothing in it yet.
     t.pin
       ? { label: 'Unpin Tab', icon: icons.pin, key: keyLabel('tab.pin'), run: () => unpin(t.pin) }
@@ -107,7 +109,7 @@ const items = computed(() => {
   return out;
 });
 
-const label = computed(() => (pin.value ? pin.value.title || pin.value.url : tab.value ? `Tab ${tab.value.title || tab.value.url || 'New Tab'}` : 'Tab'));
+const label = computed(() => (pin.value ? pin.value.title || pin.value.url : tab.value ? `Tab ${tabLabel(tab.value)}` : 'Tab'));
 </script>
 
 <template>

@@ -1431,6 +1431,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val same = groups.filter { it !== own && (Switcher.memberTabs(it, tabs).firstOrNull()?.optString("workspace") ?: "") == tab.optString("workspace") }
         val s = Sheet(context, "Tab", palette) { open("") }
         cardMenu(s, palette, tab, own != null, same,
+            rename = { name ->
+                if (name != tabLabel(tab)) send(JSONObject().put("t", "renameTab").put("id", cardTab).put("text", if (name == tab.optString("title")) "" else name))
+                back(cardFrom)
+            },
             mute = { mute(tab); open("") },
             add = { send(JSONObject().put("t", "addToGroup").put("id", cardTab).put("group", it)); back(cardFrom) },
             // A group is what was asked for, not a page to go to: no keyboard.

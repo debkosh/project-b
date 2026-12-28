@@ -2,7 +2,7 @@
   import { shownAddress } from '@/names.js';
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
-  import { activeTab, answerOpenFolder, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, openFolder as openAllOf, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
+  import { activeTab, answerOpenFolder, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, openFolder as openAllOf, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
   import { bookmarksUnder, byId, foldersFor, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
@@ -873,6 +873,10 @@
       group={own}
       groups={go.groups.filter((g) => g !== own && (tabsOf(g)[0]?.workspace || '') === (t.workspace || ''))}
       onclose={() => (sheet = '')}
+      onrename={() => {
+        const name = { value: tabLabel(t), empty: t.title, onsave: (text) => send({ t: 'renameTab', id: t.id, text: text === t.title ? '' : text }) };
+        hold({ label: 'Rename tab', back: cardFrom, head: tabLabel(t), rows: [{ label: 'Rename', name }] });
+      }}
       onadd={(id) => {
         send({ t: 'addToGroup', id: cardTab, group: id });
         sheet = cardFrom;

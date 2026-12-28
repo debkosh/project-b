@@ -166,7 +166,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
             <PinMark v-if="r.pin" :pin="r.pin" :tab="r.tab" />
             <img v-else-if="r.tab.favicon" :class="{ 'tab-asleep': asleep(r.tab) }" :src="r.tab.favicon" alt="" width="16" height="16" />
           </span>
-          <span class="title" :class="{ muted: !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
+          <span class="title" :class="{ muted: !r.tab.name && !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
           <span v-if="waiting(r.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
           <span v-else-if="workspaceOf(r.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(r.tab).name}`" :title="workspaceOf(r.tab).name" :style="{ background: paint(workspaceOf(r.tab).color) }"></span>
           <SoundMark :tab="r.tab" />

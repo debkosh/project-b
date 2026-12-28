@@ -8,6 +8,7 @@ import (
 	"projectb/engine"
 	"projectb/shell"
 	"projectb/sites"
+	"projectb/tabs"
 )
 
 // A page's alert, confirm, prompt and leave-page question (docs/daily-driver.md): Go keeps
@@ -97,6 +98,49 @@ func (p *pageDialogs) opened(d engine.Dialog) {
 	p.changed()
 }
 
+// renames is above the ids of rename's dialogs, under the engine's and the passkey sheet's: each is
+// its tab's below it.
+const renames = -1 << 40
+
+// rename asks what to call tab id, in the dialog every shell draws for a page's prompt, over the
+// page window w shows: a tab behind it isn't shown for that, nor woken. It takes the place of the
+// last one, which may wait over a tab no longer in front.
+func (p *pageDialogs) rename(w engine.WindowID, id engine.TabID) {
+	t, ok := p.a.Tabs.Get(id)
+	if !ok {
+		return
+	}
+	p.dropRenames(func(pageDialog) bool { return true })
+	p.list = append(p.list, pageDialog{ID: renames - engine.DialogID(id), Tab: p.a.Tabs.ActiveIn(w), Kind: "prompt", Title: "Rename tab",
+		Message: "Leave it empty for the page's own title.", DefaultText: t.Label(), OK: "Rename", Cancel: "Cancel"})
+	p.changed()
+}
+
+// renamed takes rename's answer. What it was called already changes nothing, and the page's own
+// title is no name.
+func (p *pageDialogs) renamed(id engine.TabID, name string) {
+	switch t, _ := p.a.Tabs.Get(id); name {
+	case t.Label():
+	case t.Title:
+		p.a.Tabs.Rename(id, "")
+	default:
+		p.a.Tabs.Rename(id, name)
+	}
+}
+
+// tabClosed takes away what rename asked over a tab that closed, or about it.
+func (p *pageDialogs) tabClosed(t tabs.Tab) {
+	p.dropRenames(func(d pageDialog) bool { return d.Tab == t.ID || d.ID == renames-engine.DialogID(t.ID) })
+}
+
+func (p *pageDialogs) dropRenames(which func(pageDialog) bool) {
+	for _, d := range slices.Clone(p.list) {
+		if d.ID < renames && which(d) {
+			p.drop(d.ID)
+		}
+	}
+}
+
 func (p *pageDialogs) kindOf(id engine.DialogID) string {
 	for _, d := range p.list {
 		if d.ID == id {
@@ -131,12 +175,12 @@ func (p *pageDialogs) drop(id engine.DialogID) bool {
 func (p *pageDialogs) shellPart() shell.Part {
 	return shell.Part{
 		Snapshot: func(into map[string]any) { into["dialogs"] = p.list },
-		Handle: func(_ engine.WindowID, t string, msg []byte) bool {
+		Handle: func(w engine.WindowID, t string, msg []byte) bool {
 			if t == "answerPasskey" {
 				p.passkeys.answer(msg)
 				return true
 			}
-			if t != "answerDialog" {
+			if t != "answerDialog" && t != "askTabName" {
 				return false
 			}
 			var r struct {
@@ -146,6 +190,10 @@ func (p *pageDialogs) shellPart() shell.Part {
 				Password string          `json:"password"`
 			}
 			json.Unmarshal(msg, &r)
+			if t == "askTabName" {
+				p.rename(w, engine.TabID(r.ID))
+				return true
+			}
 			kind := p.kindOf(r.ID)
 			// A shell that draws a passkey's step as any dialog, as a phone's does, answers
 			// it as one: its primary button is the step's own, and no cancels the request.
@@ -154,6 +202,12 @@ func (p *pageDialogs) shellPart() shell.Part {
 				return true
 			}
 			if !p.drop(r.ID) {
+				return true
+			}
+			if r.ID < renames {
+				if r.OK {
+					p.renamed(engine.TabID(renames-r.ID), r.Text)
+				}
 				return true
 			}
 			// A sign-in's text is the username.

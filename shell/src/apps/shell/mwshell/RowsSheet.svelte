@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { pushEscape } from '@/ui/escape.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
@@ -8,7 +9,8 @@
   // A held thing's sheet that is not a page's: its name on top, then its rows, each acting
   // and closing the sheet. A row with ask asks first, in a small dialog over the sheet
   // ({ title, yes }); a row with name turns the sheet into a field for a new name
-  // ({ value, onsave }), saved on Enter or Save. label names the sheet for a screen reader.
+  // ({ value, onsave }), saved on Enter or Save, at once when it is the only row; one with empty
+  // may be saved empty, and says in grey what that gives back. label names the sheet for a screen reader.
   // A row's note is a line under its label, as what Paste and go will open; a long one gives
   // way to where, which says where it goes, "in a new tab".
   // head is its name, and sub, when given, an address under it, as the link sheet's head.
@@ -33,9 +35,11 @@
     }
   }
 
+  onMount(() => rows.length === 1 && rows[0].name && run(rows[0]));
+
   function save() {
     const value = name.trim();
-    if (value && value !== naming.name.value) naming.name.onsave(value);
+    if ((value || 'empty' in naming.name) && value !== naming.name.value) naming.name.onsave(value);
     onclose();
   }
 
@@ -52,10 +56,10 @@
   {/if}
   {#if naming}
     <form class="naming" onsubmit={(e) => { e.preventDefault(); save(); }}>
-      <input bind:this={field} class="text-field" aria-label={naming.label} placeholder="Name" bind:value={name} autocomplete="off" enterkeyhint="done" />
+      <input bind:this={field} class="text-field" aria-label={naming.label} placeholder={naming.name.empty || 'Name'} bind:value={name} autocomplete="off" enterkeyhint="done" />
       <div class="answers">
         <button type="button" class="text-button" onclick={onclose}>Cancel</button>
-        <button type="submit" class="text-button" disabled={!name.trim()}>Save</button>
+        <button type="submit" class="text-button" disabled={!name.trim() && !('empty' in naming.name)}>Save</button>
       </div>
     </form>
   {:else}

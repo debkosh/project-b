@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -286,12 +287,7 @@ func listOf(kind, line string, rows, others []leaveRow) leaveList {
 	return l
 }
 
-func titleOf(t tabs.Tab) string {
-	if t.Title != "" {
-		return t.Title
-	}
-	return t.URL
-}
+func titleOf(t tabs.Tab) string { return cmp.Or(t.Label(), t.URL) }
 
 // siteOf is an address's host as the shells name a site.
 func siteOf(address string) string {

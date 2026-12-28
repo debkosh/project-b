@@ -261,11 +261,12 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
  * A card's menu, from a long press on it in the switcher: Mute Tab while it plays or is muted, Add to group, which lists the groups
  * of its workspace and New group, Remove from group while it is in one, and Close.
  */
-fun cardMenu(s: Sheet, palette: Palette, tab: JSONObject, inGroup: Boolean, groups: List<JSONObject>,
+fun cardMenu(s: Sheet, palette: Palette, tab: JSONObject, inGroup: Boolean, groups: List<JSONObject>, rename: (String) -> Unit,
              mute: () -> Unit, add: (String) -> Unit, newGroup: () -> Unit, remove: () -> Unit, close: () -> Unit) {
     val context = s.context
     val c = s.content
     c.addView(head(context, palette, tabLabel(tab)))
+    if (tab.optString("url").isNotEmpty()) c.addView(heldRow(s, palette, HeldRow("edit", "Rename", name = tabLabel(tab), empty = tab.optString("title"), run = rename)))
     if (soundOf(tab).isNotEmpty()) {
         val muted = tab.optBoolean("muted")
         c.addView(sheetRow(context, palette, if (muted) "sound" else "muted", if (muted) "Unmute Tab" else "Mute Tab") { mute() })
@@ -384,7 +385,7 @@ fun linkSheet(s: Sheet, palette: Palette, menu: JSONObject, workspaces: List<JSO
  */
 class HeldRow(val icon: String?, val label: String, val danger: Boolean = false, val dot: String? = null,
               val current: Boolean = false, val ask: String? = null, val name: String? = null,
-              val note: String? = null, val under: String? = null, val run: (String) -> Unit)
+              val note: String? = null, val under: String? = null, val empty: String? = null, val run: (String) -> Unit)
 
 private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
     val context = s.context
@@ -416,14 +417,15 @@ fun rowsSheet(s: Sheet, palette: Palette, name: String, rows: List<HeldRow>, sub
 }
 
 // A new name, in the sheet's place: the field with the name now, all of it selected, then
-// Cancel and Save; Enter saves too. An empty name or the same one saves nothing.
+// Cancel and Save; Enter saves too. An empty name or the same one saves nothing,
+// but for a row with empty, which an empty name gives back: that stands in grey in the field.
 private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
     val context = s.context
     val c = s.content
     c.removeAllViews()
     val field = EditText(context).apply {
         setText(r.name)
-        hint = "Name"
+        hint = r.empty?.ifEmpty { null } ?: "Name"
         contentDescription = r.label
         setSingleLine(true)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
@@ -440,7 +442,8 @@ private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
         if (answered) return
         answered = true
         val now = field.text.toString().trim()
-        if (now.isNotEmpty() && now != r.name) r.run(now) else r.run("")
+        // Where empty is an answer, a name left as it was is said again.
+        if (r.empty != null || now != r.name) r.run(now) else r.run("")
     }
     onEnter(field) { save() }
     val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -461,7 +464,7 @@ private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
         asButton(b, text)
         answers.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, answers.dp(48)))
     }
-    answer("Cancel") { r.run("") }
+    answer("Cancel") { r.run(if (r.empty != null) r.name.orEmpty() else "") }
     answer("Save") { save() }
     box.addView(answers)
     c.addView(box)

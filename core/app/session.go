@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -113,7 +114,11 @@ func (a *App) restoreTab(w engine.WindowID, st session.Tab, load bool) engine.Ta
 	if st.URL == "" {
 		return a.Tabs.Add(w, ws, "", false)
 	}
-	return a.Tabs.Restore(w, ws, st.URL, st.Title, load)
+	id := a.Tabs.Restore(w, ws, st.URL, st.Title, load)
+	if st.Name != "" {
+		a.Tabs.Rename(id, st.Name)
+	}
+	return id
 }
 
 func (a *App) knownWorkspace(id string) bool {
@@ -241,10 +246,7 @@ func (a *App) closedList(e engine.Engine) commands.List {
 						title = "1 tab"
 					}
 				} else {
-					title = c.Tab.Title
-					if title == "" {
-						title = c.Tab.URL
-					}
+					title = cmp.Or(c.Tab.Name, c.Tab.Title, c.Tab.URL)
 				}
 				items = append(items, commands.ListItem{Key: strconv.Itoa(i), Title: title})
 			}
@@ -369,5 +371,5 @@ func splitOf(n *session.Node, ids []engine.TabID) *tabs.Node {
 }
 
 func sessionTab(t tabs.Tab) session.Tab {
-	return session.Tab{URL: t.URL, Title: t.Title, Workspace: t.Workspace, Group: t.Group}
+	return session.Tab{URL: t.URL, Title: t.Title, Name: t.Name, Workspace: t.Workspace, Group: t.Group}
 }

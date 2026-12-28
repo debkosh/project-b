@@ -75,8 +75,10 @@ type Row struct {
 
 // Tab is an open tab as the list shows it: Detail is its second line, its workspace.
 type Tab struct {
-	ID     int64
-	Title  string
+	ID    int64
+	Title string
+	// Name is the person's own for it: shown, and found by as its title is.
+	Name   string
 	URL    string
 	Detail string
 }
@@ -295,7 +297,7 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 		// loading the page a second time.
 		for _, t := range open {
 			if t.URL != "" && strings.TrimSuffix(t.URL, "/") == strings.TrimSuffix(c.URL, "/") {
-				c = Row{Kind: KindTab, Title: orURL(t.Title, t.URL), Detail: t.Detail, URL: t.URL, Tab: t.ID, Inline: c.Inline}
+				c = Row{Kind: KindTab, Title: orURL(cmp.Or(t.Name, t.Title), t.URL), Detail: t.Detail, URL: t.URL, Tab: t.ID, Inline: c.Inline}
 				completed = t.ID
 				break
 			}
@@ -333,10 +335,10 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 		if n == maxTabs || room() <= 0 {
 			break
 		}
-		if t.URL == "" || t.ID == completed || shown[t.URL] || !match(t.Title, t.URL) {
+		if t.URL == "" || t.ID == completed || shown[t.URL] || !match(t.Name+" "+t.Title, t.URL) {
 			continue
 		}
-		rows = append(rows, Row{Kind: KindTab, Title: orURL(t.Title, t.URL), Detail: t.Detail, URL: t.URL, Tab: t.ID})
+		rows = append(rows, Row{Kind: KindTab, Title: orURL(cmp.Or(t.Name, t.Title), t.URL), Detail: t.Detail, URL: t.URL, Tab: t.ID})
 		shown[t.URL] = true
 		n++
 	}

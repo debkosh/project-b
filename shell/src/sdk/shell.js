@@ -299,10 +299,10 @@ export function isNewTab(tab) {
   return !!tab && tab.id !== 0 && !tab.url && !tab.loading && !tab.page && !tab.notice;
 }
 
-// tabLabel is what a tab's entry says: the title, else the host while the page is on its
+// tabLabel is what a tab's entry says: the name the person gave it, else the title, else the host while the page is on its
 // way, else New Tab.
 export function tabLabel(tab) {
-  if (tab.title) return tab.title;
+  if (tab.name || tab.title) return tab.name || tab.title;
   if (tab.url) {
     try {
       return hostName(tab.url) || tab.url;
