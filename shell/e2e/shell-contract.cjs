@@ -795,6 +795,14 @@ const noNoticeYet = {
         rule(30, 'a page reaching the local network asks in Chrome\'s words, with Block and Allow and no Allow this time', (await until(() => lan.isVisible())) && (await lan.getByRole('button', { name: 'Allow', exact: true }).count()) === 1 && (await lan.getByRole('button', { name: 'Allow this time' }).count()) === 0);
         await lan.getByRole('button', { name: 'Allow', exact: true }).click();
         rule(30, 'Allow grants it, and the dialog goes', JSON.stringify(await answered(11)) === '[1]' && (await until(async () => (await lan.count()) === 0)));
+        // Reading what the person copied: never unasked, and no question without a press.
+        await fire('permissionQuiet', 'clipboard-read', { tab });
+        const paste = asked('lan.test', 'see the text and images you copy');
+        rule(30, 'a page that reads the clipboard with no press gets nothing, and no question', JSON.stringify(await answered(12)) === '[0]' && (await paste.count()) === 0);
+        await fire('permission', 'clipboard-read', { tab });
+        rule(30, 'from a press it asks, with Allow this time', (await until(() => paste.isVisible())) && (await paste.getByRole('button', { name: 'Allow this time' }).count()) === 1);
+        await paste.getByRole('button', { name: 'Allow this time' }).click();
+        rule(30, 'Allow this time lets it read', JSON.stringify(await answered(13)) === '[1]' && (await until(async () => (await paste.count()) === 0)));
       } catch (e) {
         rule(30, 'its checks ran to their end', false, e.message.split('\n')[0]);
       }

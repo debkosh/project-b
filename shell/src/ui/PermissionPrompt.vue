@@ -47,6 +47,9 @@ onUnmounted(() => pop());
         <template v-else-if="glyph === 'download'">
           <path d="M8 2.25v8M4.75 7.25 8 10.5l3.25-3.25M3 13.25h10" />
         </template>
+        <template v-else-if="glyph === 'clipboard'">
+          <rect x="3.25" y="3" width="9.5" height="11.25" rx="1.5" /><path d="M6 3V1.75h4V3M5.75 7h4.5M5.75 10h4.5" />
+        </template>
         <template v-else-if="glyph === 'network'">
           <circle cx="8" cy="3.5" r="1.75" /><circle cx="3.5" cy="12.5" r="1.75" /><circle cx="12.5" cy="12.5" r="1.75" /><path d="M7.22 5.06 4.28 10.94M8.78 5.06l2.94 5.88M5.25 12.5h5.5" />
         </template>

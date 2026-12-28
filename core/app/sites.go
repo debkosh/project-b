@@ -124,6 +124,12 @@ func (a *App) startSites(e engine.Engine, dir string) {
 					Choice string `json:"choice"`
 				}
 				json.Unmarshal(msg, &c)
+				// A page reads the clipboard only with the keyboard, which the question took.
+				for _, p := range a.Sites.Prompts() {
+					if win := a.Tabs.WindowOf(p.Tab); p.ID == c.ID && slices.Contains(p.Kinds, sites.ClipboardRead) && a.Tabs.ActiveIn(win) == p.Tab {
+						e.FocusTab(win, p.Tab)
+					}
+				}
 				a.Sites.Answer(c.ID, c.Choice)
 			case "setSiteSetting":
 				// A setting changed in the site panel, as Site settings changes one.

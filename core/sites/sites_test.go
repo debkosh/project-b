@@ -141,6 +141,55 @@ func TestClipboardWriteIsGrantedAndOtherKindsDeniedWithoutAsking(t *testing.T) {
 	}
 }
 
+func TestTheScreenSensorsAndSavedDataAreGrantedWithoutAsking(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	ask(m, 1, 1, "https://recipe.test", false, WakeLock, Sensors, Persist)
+	want(t, got, 1, G, G, G)
+	if len(m.Prompts()) != 0 {
+		t.Fatal("prompted")
+	}
+	for _, s := range Settable() {
+		if s.Kind == WakeLock || s.Kind == Sensors || s.Kind == Persist {
+			t.Errorf("settings has a row for %s, which nothing can change", s.Kind)
+		}
+	}
+}
+
+// What the person copied may be a password: a page never gets it unasked, and can't put up the
+// question itself.
+func TestReadingTheClipboardAsksAndOnlyFromAPress(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	const site = "https://editor.test"
+	ask(m, 1, 1, site, false, ClipboardRead)
+	want(t, got, 1, A)
+	if len(m.Prompts()) != 0 {
+		t.Fatal("a page put up the question with no press")
+	}
+	ask(m, 2, 0, site, true, ClipboardRead)
+	want(t, got, 2, A) // a page in no tab, such as a worker's
+	ask(m, 3, 1, site, true, ClipboardRead)
+	p := m.Prompts()
+	if len(p) != 1 || !p[0].Once {
+		t.Fatalf("prompts %+v, want one that offers Allow this time", p)
+	}
+	m.Answer(p[0].ID, Once)
+	want(t, got, 3, G)
+	if s := m.Status(1, "https://ads.test", ClipboardRead); s != A {
+		t.Fatalf("a frame from another site has %v, want its own question", s)
+	}
+	m.TabChanged(1, "https://other.test/")
+	if s := m.Status(1, site, ClipboardRead); s != A {
+		t.Fatalf("after the tab left, %v: Allow this time outlived its page", s)
+	}
+	ask(m, 4, 1, site, true, ClipboardRead)
+	m.Answer(m.Prompts()[0].ID, Block)
+	want(t, got, 4, D)
+	m.Forget(site, ClipboardRead)
+	if s := m.Status(1, site, ClipboardRead); s != A {
+		t.Fatalf("forgotten in settings, %v, want asking", s)
+	}
+}
+
 func TestARequestWaitsBehindItsTabsPromptAndAskOnlyForWhatIsUndecided(t *testing.T) {
 	m, _, got := setup(t, t.TempDir())
 	ask(m, 1, 1, "https://meet.test", true, Camera)
@@ -223,7 +272,7 @@ func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 	if m.Status(0, "https://meet.test", Camera) != A || len(m.Sites()) != 0 {
 		t.Fatalf("reset kept %+v", m.Sites())
 	}
-	if s := Settable(); len(s) != 12 || s[11].Kind != HTTP3 || s[11].Value != On || s[10].Kind != Translate || s[10].Value != Offer || s[9].Kind != DownloadNames || s[9].Value != AsSettings || s[3].Kind != LocalNetwork || s[4].Kind != LoopbackNetwork || s[4].Title != "Apps on device" || s[5].Kind != Ads || s[6].Kind != Links || s[7].Kind != Popups || s[7].Value != Block || s[6].Value != Allow || s[8].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
+	if s := Settable(); len(s) != 13 || s[12].Kind != HTTP3 || s[12].Value != On || s[11].Kind != Translate || s[11].Value != Offer || s[10].Kind != DownloadNames || s[10].Value != AsSettings || s[3].Kind != ClipboardRead || s[4].Kind != LocalNetwork || s[5].Kind != LoopbackNetwork || s[5].Title != "Apps on device" || s[6].Kind != Ads || s[7].Kind != Links || s[8].Kind != Popups || s[8].Value != Block || s[7].Value != Allow || s[9].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
 		t.Fatalf("settable %+v", s)
 	}
 }
@@ -244,7 +293,7 @@ func TestOurOwnKindsKeepOnlyWhatIsntTheirDefault(t *testing.T) {
 		t.Fatalf("set %+v", m.Sites())
 	}
 	got := m.SettingsOf(o)
-	if got[5].Value != Off || got[6].Value != Block || got[0].Value != "" {
+	if got[6].Value != Off || got[7].Value != Block || got[0].Value != "" {
 		t.Fatalf("settings of %+v", got)
 	}
 	m.Set(o, Ads, On)

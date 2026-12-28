@@ -36,6 +36,25 @@ func (r *rig) answers(n int) []mockengine.PermissionAnswer {
 	return nil
 }
 
+// A page reads the clipboard only with the keyboard, which a press on the question takes: the
+// answer gives it back, and only to a tab still in front.
+func TestAnAnswerAboutTheClipboardGivesThePageTheKeyboard(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://notes.test/")
+	r.e.Fire(1, 1, "permission", "clipboard-read")
+	p := r.prompts(1)[0].(map[string]any)
+	r.e.FocusShell(1)
+	r.shell(`{"t":"permissionAnswer","id":` + jsonNumber(p["id"]) + `,"choice":"once"}`)
+	if a := r.answers(1)[0]; !reflect.DeepEqual(a.Statuses, []engine.PermissionStatus{engine.PermissionGranted}) {
+		t.Fatalf("answer %+v", a)
+	}
+	// No layout has shown the tab here, so the mock keeps the keyboard for it.
+	if f := r.e.FocusWaiting(1); f != 1 {
+		t.Fatalf("the keyboard goes to tab %d, want the page's", f)
+	}
+}
+
 func TestAPromptReachesTheShellAndItsAnswerTheEngine(t *testing.T) {
 	r := start(t, t.TempDir())
 	defer r.stop()

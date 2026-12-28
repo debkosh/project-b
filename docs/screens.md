@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**359 screens, 69 not yet brought up by the runner.**
+**360 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -390,6 +390,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `permission camera,microphone`.
 - **Notifications permission prompt** `permission.notifications` ([doc](daily-driver.md#permissions)): After a press, a site asks to show notifications.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `permission notifications`.
+- **Read the clipboard prompt** `permission.clipboard-read` ([doc](daily-driver.md#permissions)): After a press, a site asks to read what the person copied.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `permission clipboard-read`.
 - **Download several files prompt** `permission.automatic-downloads` ([doc](video-streams.md#a-page-starting-downloads)): Without a click, a page starts a second download.
   the shell sends `{"t": "navigate", "text": "https://files.test/list"}`; wait for the page to load; fire `permissionQuiet automatic-downloads`; fire `permissionQuiet automatic-downloads`.
 - **macOS refused camera/mic** `permission.os.macos` ([doc](media-permissions.md)): The site is allowed, but macOS hasn't let Project B use the camera or microphone.

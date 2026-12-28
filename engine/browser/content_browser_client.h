@@ -39,7 +39,8 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       override;
 
   // The browser asks, too, whether a page may read the clipboard: just after the person did
-  // something in its tab, a paste included. What extensions may is added in the class below.
+  // something in its tab, a paste included, or just after they said yes to its question, however
+  // long they took over it. What extensions may is added in the class below.
   bool IsClipboardPasteAllowed(content::RenderFrameHost* frame) override;
 
   // A renderer learns the blocked hosts on its command line, and refuses them itself.

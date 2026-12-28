@@ -1099,6 +1099,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         "microphone" to "microphone",
         "geolocation" to "use your location",
         "notifications" to "show notifications",
+        "clipboard-read" to "see the text and images you copy",
         "local-network" to "access other devices on your local network",
         "loopback-network" to "access other apps and services on this device",
     )
@@ -1124,6 +1125,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         "microphone" in kinds -> "microphone"
         "geolocation" in kinds -> "location"
         "automatic-downloads" in kinds -> "download"
+        "clipboard-read" in kinds -> "paste"
         "local-network" in kinds || "loopback-network" in kinds -> "network"
         else -> "bell"
     }

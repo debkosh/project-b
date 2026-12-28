@@ -5845,6 +5845,37 @@
   }
  },
  {
+  "id": "permission.clipboard-read",
+  "kind": "popup",
+  "name": "Read the clipboard prompt",
+  "when": "After a press, a site asks to read what the person copied.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:clipboard-read"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "clipboard-read"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^example\\.com wants to see the text and images you copy$/"
+  }
+ },
+ {
   "id": "permission.automatic-downloads",
   "kind": "popup",
   "name": "Download several files prompt",

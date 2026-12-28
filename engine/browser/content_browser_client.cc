@@ -47,6 +47,7 @@
 #include "project_b/engine/browser/certificates.h"
 #include "project_b/engine/browser/desktop_site.h"
 #include "project_b/engine/browser/forms.h"
+#include "project_b/engine/browser/permissions.h"
 #include "project_b/engine/browser/printing.h"
 #include "project_b/engine/browser/proxy_configs.h"
 #include "project_b/engine/browser/secure_dns.h"
@@ -268,7 +269,8 @@ void ContentBrowserClient::WillCreateURLLoaderFactory(
 bool ContentBrowserClient::IsClipboardPasteAllowed(
     content::RenderFrameHost* frame) {
   return content::WebContents::FromRenderFrameHost(frame)
-      ->HasRecentInteraction();
+             ->HasRecentInteraction() ||
+         Permissions::JustAllowedClipboard(frame);
 }
 
 void ContentBrowserClient::RenderProcessWillLaunch(

@@ -4603,6 +4603,74 @@ def start_as_it_is():
     see("shell", timeout=60, label="Menu")
 
 
+PAGES["/permissions-page"] = """<title>Permissions</title><meta name=viewport content='width=device-width'>
+<p style='font-size:24px'><span id=read>not read</span><br><span id=lock>no lock</span><br><span id=kept>not kept</span><br><span id=moved>no motion</span>
+<script>const say=(id,t)=>document.getElementById(id).textContent=t;
+const read=()=>navigator.clipboard.readText().then(t=>say('read','read '+(t||'nothing')),e=>say('read','refused '+e.name));
+read();
+navigator.wakeLock.request('screen').then(()=>say('lock','screen kept on'),e=>say('lock','lock '+e.name));
+navigator.storage.persist().then(k=>say('kept',k?'data kept':'data not kept'));
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(g&&g.x!==null)say('moved','moved '+Math.round(Math.abs(g.x)))});
+document.onclick=async()=>{say('read','asking');await navigator.clipboard.writeText('own word');await read();
+setTimeout(()=>navigator.clipboard.readText().then(t=>fetch('/clip?read-'+(t||'nothing')),e=>fetch('/clip?refused')),9000)};
+let tapped=0;document.addEventListener('click',()=>tapped=Date.now(),true);
+document.onvisibilitychange=()=>{if(document.hidden){const at=()=>Date.now()-tapped+'-';navigator.clipboard.readText().then(t=>fetch('/behind?'+at()+'read-'+(t||'nothing')),e=>fetch('/behind?'+at()+'refused'))}}</script>"""
+
+
+def page_permissions():
+    """What a page gets without asking, and the one thing it asks for (docs/daily-driver.md,
+    "Permissions"): the screen kept on while it shows, its saved data kept, the phone's motion;
+    and the clipboard, never as the page loads, only from a tap, with the question. Answered
+    more than five seconds after the tap, it is still read: the engine's own rule wants a press
+    that recent, which gave an empty paste. That longer wait is the question's alone: a later
+    read with no tap gets nothing, nor does one from a tab that isn't in front, nor one the
+    person blocked."""
+    clear_data()
+    launch()
+    was = re.search(r"= *(\S+)", adb("emu", "sensor", "get", "acceleration"))
+    says = lambda text, wait=15: until(lambda: find("page", text=lambda t: text in (t or "")), wait) is not None
+    kept_on = lambda: any("KEEP_SCREEN_ON" in line for line in adb("shell", "dumpsys", "window", "windows").splitlines() if "fl=" in line or "mAttrs" in line or "KEEP_SCREEN_ON" in line)
+    question = lambda: find("shell", text=lambda t: "see the text and images you copy" in (t or ""))
+    try:
+        before = kept_on()
+        adb("emu", "sensor", "set", "acceleration", "7:0:7")
+        go(BASE + "/permissions-page")
+        asked("/permissions-page")
+        check("a page that reads the clipboard as it loads is refused, with no question", says("refused NotAllowedError") and question() is None, shown_words("page")[:200])
+        check("a page keeps the screen on, and Android says so", says("screen kept on") and not before and until(kept_on, 5) is not None, "before %s, now %s" % (before, kept_on()))
+        check("a page's saved data is kept", says("data kept"), shown_words("page")[:200])
+        check("a page is told how the phone moves", says("moved 7"), shown_words("page")[:200])
+        tap(middle(find("page", text=lambda t: "refused" in (t or ""))))
+        check("from a tap it asks to see what is copied", until(question, 10) is not None, shown_words("shell")[:200])
+        shot("page-permissions-clipboard")
+        time.sleep(7)
+        tap(middle(see("shell", text="Allow this time")))
+        check("allowed seven seconds later, it reads the word", says("read own word"), shown_words("page")[:200])
+        check("nine seconds on, with no tap, the page allowed this time gets nothing", until(lambda: next((s for s in served if s.startswith("/clip?")), None), 20) in ("/clip?read-nothing", "/clip?refused"), str([s for s in served if "/clip" in s]))
+        go(BASE + "/permissions-page?again")
+        asked("/permissions-page?again")
+        tap(middle(find("page", text=lambda t: "refused" in (t or "") or "read" in (t or ""))))
+        check("allowed this time, a tap on the same site reads with no question", says("read own word") and question() is None, shown_words("page")[:200])
+        # It reads once more the moment it is behind, and says how long after its last tap.
+        served.clear()
+        press("New tab")
+        behind = until(lambda: next((s for s in served if s.startswith("/behind?")), None), 20)
+        check("a tab behind another reads nothing", behind is not None and behind.endswith(("read-nothing", "refused")), str(behind))
+        go(BASE + "/a")
+        asked("/a")
+        check("another page doesn't keep the screen on", until(lambda: not kept_on(), 10) is not None)
+        # A tab of its own was never allowed this time: it asks again, and Block is a no.
+        go(BASE + "/permissions-page?third")
+        asked("/permissions-page?third")
+        tap(middle(find("page", text=lambda t: "refused" in (t or ""))))
+        check("Allow this time was the other tab's: this one asks", until(question, 10) is not None, shown_words("shell")[:200])
+        tap(middle(see("shell", text="Block")))
+        check("blocked, it reads nothing", says("refused NotAllowedError"), shown_words("page")[:200])
+    finally:
+        if was:
+            adb("emu", "sensor", "set", "acceleration", was.group(1))
+
+
 def relaunch_on_the_phone():
     """Settings' Relaunch starts the app again on a phone, as Chrome restarts, through the
     activity (ProcessPhoenix): a flag's change is applied in a new process, in front, with no
@@ -10203,7 +10271,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

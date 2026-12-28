@@ -44,6 +44,10 @@ class Permissions : public content::PermissionControllerDelegate {
                                const url::Origin& origin,
                                blink::mojom::MediaStreamType type);
 
+  // Whether the person has this moment said yes to the frame's question to read the clipboard,
+  // with its tab in front: that read goes, however long they took. Later ones need a press.
+  static bool JustAllowedClipboard(content::RenderFrameHost* frame);
+
   // getUserMedia's camera and microphone: asks this delegate, as any request does, and
   // gives the page the devices it was allowed, the ones it named or the system's first.
   static void RequestMediaAccess(content::WebContents* contents,

@@ -61,6 +61,7 @@ export function permissionAsk(prompt) {
   if (use.length) parts.push('use your ' + use.join(' and '));
   if (prompt.kinds.includes('geolocation')) parts.push('use your location');
   if (prompt.kinds.includes('notifications')) parts.push('show notifications');
+  if (prompt.kinds.includes('clipboard-read')) parts.push('see the text and images you copy');
   // Chrome's words for local network access (docs/local-network.md).
   if (prompt.kinds.includes('local-network')) parts.push('access other devices on your local network');
   if (prompt.kinds.includes('loopback-network')) parts.push('access other apps and services on this device');
@@ -68,7 +69,7 @@ export function permissionAsk(prompt) {
 }
 
 // permissionGlyph is the picture of what is asked: a camera, a microphone, a pin, a download,
-// a network or a bell.
+// a clipboard, a network or a bell.
 export function permissionGlyph(prompt) {
   const k = prompt.kinds;
   if (k.includes('download-again')) return 'download';
@@ -76,6 +77,7 @@ export function permissionGlyph(prompt) {
   if (k.includes('microphone')) return 'microphone';
   if (k.includes('geolocation')) return 'location';
   if (k.includes('automatic-downloads')) return 'download';
+  if (k.includes('clipboard-read')) return 'clipboard';
   if (k.includes('local-network') || k.includes('loopback-network')) return 'network';
   return 'bell';
 }

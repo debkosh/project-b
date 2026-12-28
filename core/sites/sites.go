@@ -33,6 +33,10 @@ const (
 	Location       = "geolocation"
 	Notifications  = "notifications"
 	ClipboardWrite = "clipboard-write"
+	ClipboardRead  = "clipboard-read"
+	WakeLock       = "screen-wake-lock"
+	Persist        = "persistent-storage"
+	Sensors        = "sensors"
 	// A secure page fetching an address on the local network, or on this device, as
 	// Chrome's local network access asks (docs/local-network.md). LocalNetworkAccess is the
 	// two together, which only the Permissions API reads.
@@ -126,6 +130,14 @@ var Kinds = []Kind{
 	{Name: Notifications, Title: "Notifications", Requested: true, Askable: true, Gesture: true},
 	// As every browser grants it: Blink holds it to a focused page.
 	{Name: ClipboardWrite, Title: "Clipboard", Requested: true, Default: engine.PermissionGranted},
+	// What the person has copied, from anywhere: asked about only after a press in the page.
+	{Name: ClipboardRead, Title: "Clipboard", Requested: true, Askable: true, Gesture: true, Once: true},
+	// Granted without asking, as Chrome has it: the screen stays on only while the page shows,
+	// and Blink gives motion to a shown page alone.
+	{Name: WakeLock, Title: "Keep the screen on", Requested: true, Default: engine.PermissionGranted},
+	{Name: Sensors, Title: "Motion sensors", Requested: true, Default: engine.PermissionGranted},
+	// The person's own Clear data takes it all the same.
+	{Name: Persist, Title: "Keep saved data", Requested: true, Default: engine.PermissionGranted},
 	{Name: LocalNetwork, Title: "Local network", Requested: true, Askable: true},
 	{Name: LoopbackNetwork, Title: "Apps on device", Requested: true, Askable: true},
 	{Name: Downloads, Title: "Automatic downloads", Requested: true, Askable: true, Session: true},
@@ -406,6 +418,10 @@ func (m *Manager) Status(tab engine.TabID, origin, kind string) engine.Permissio
 	k, ok := kindOf(kind)
 	if !ok || !k.Requested || !k.Askable {
 		return Default(kind)
+	}
+	// No site to ask about.
+	if origin == "null" {
+		return engine.PermissionDenied
 	}
 	decided := m.sites[origin][kind]
 	if k.Session {

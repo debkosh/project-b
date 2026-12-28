@@ -42,7 +42,21 @@ using Callback =
 struct Pending {
   Callback callback;
   size_t count;
+  // The frame, once a question to read the clipboard is up: set only then, as a site the
+  // person let read before is answered with none.
+  std::optional<content::GlobalRenderFrameHostToken> reads_clipboard = std::nullopt;
 };
+
+// The frame whose clipboard question the person last said yes to, and when.
+struct ClipboardYes {
+  std::optional<content::GlobalRenderFrameHostToken> frame;
+  base::TimeTicks at;
+};
+
+ClipboardYes& LastClipboardYes() {
+  static ClipboardYes yes;
+  return yes;
+}
 
 std::map<uint32_t, Pending>& PendingRequests() {
   static base::NoDestructor<std::map<uint32_t, Pending>> pending;
@@ -265,6 +279,22 @@ void Permissions::Answer(uint32_t request, const int32_t* statuses, size_t count
     results.emplace_back(
         FromGo(i < count ? UNSAFE_BUFFERS(statuses[i]) : PB_PERMISSION_DENIED));
   }
+  auto* reader =
+      pending.reads_clipboard &&
+              results[0].status == blink::mojom::PermissionStatus::GRANTED
+          ? content::RenderFrameHost::FromFrameToken(*pending.reads_clipboard)
+          : nullptr;
+  if (reader && content::WebContents::FromRenderFrameHost(reader)
+                        ->GetVisibility() == content::Visibility::VISIBLE) {
+    LastClipboardYes() = {pending.reads_clipboard, base::TimeTicks::Now()};
+    // Go has just given the page the keyboard back, and Blink refuses a page without it: the
+    // page hears the yes once it has drawn since, so it knows.
+    reader->InsertVisualStateCallback(base::BindOnce(
+        [](Callback callback, std::vector<content::PermissionResult> results,
+           bool drawn) { std::move(callback).Run(results); },
+        std::move(pending.callback), std::move(results)));
+    return;
+  }
   std::move(pending.callback).Run(results);
 }
 
@@ -336,8 +366,13 @@ void Permissions::RequestPermissionsFromCurrentDocument(
   args.Str(origin.Serialize());
   args.Str(kinds);
   args.Bool(request_description.user_gesture);
-  // Go answers with Answer, perhaps from inside this call.
+  const auto frame = render_frame_host->GetGlobalFrameToken();
+  // Go answers with Answer, from inside this call unless it asks the person.
   hooks::Fire(PB_EVENT_PERMISSION_REQUEST, args);
+  auto asked = PendingRequests().find(id);
+  if (asked != PendingRequests().end() && kinds == "clipboard-read") {
+    asked->second.reads_clipboard = frame;
+  }
 }
 
 blink::mojom::PermissionStatus Permissions::GetPermissionStatus(
@@ -393,6 +428,16 @@ bool Permissions::CheckMediaAccess(content::RenderFrameHost* frame,
   }
   return StatusOf(kind, TabOf(frame), origin) ==
          blink::mojom::PermissionStatus::GRANTED;
+}
+
+// static
+bool Permissions::JustAllowedClipboard(content::RenderFrameHost* frame) {
+  const ClipboardYes& yes = LastClipboardYes();
+  // As long as content's own rule gives a press.
+  return yes.frame == frame->GetGlobalFrameToken() &&
+         base::TimeTicks::Now() - yes.at < base::Seconds(5) &&
+         content::WebContents::FromRenderFrameHost(frame)->GetVisibility() ==
+             content::Visibility::VISIBLE;
 }
 
 // static

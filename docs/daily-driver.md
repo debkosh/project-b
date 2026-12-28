@@ -702,9 +702,20 @@ itself, so `getUserMedia` failed with NotSupportedError and `Notification.reques
 answered `denied` (basics 16 and 17). The OS's own question, macOS asking once whether the
 app may use the camera, stays the system's.
 
-**What Go offers.** Three kinds can be asked about: `camera`, `microphone` and
-`notifications`. `clipboard-write` is granted without asking; every other kind is denied
-without asking until it gets a row. Content keeps these from insecure pages, so only
+**What Go offers.** `sites.Kinds` is the list. Asked about: `camera`, `microphone`,
+`geolocation`, `notifications`, the local network's two and `clipboard-read`. Granted without
+asking: `clipboard-write`, `screen-wake-lock`, `sensors` and `persistent-storage`. Every other
+kind is denied without asking until it gets a row.
+
+**Reading the clipboard** may give a site a password, so it always asks, and only from a press
+in the page: with none, the page is refused and no question shows. A frame from another site
+asks in its own name, and only where the page around it lets it (`allow="clipboard-read"`).
+A site allowed before still reads only within five seconds of a press, the engine's own rule and
+stricter than Chrome's, which lets an allowed page read whenever it has the keyboard. The one
+exception is the question itself: the read it was asked for goes for five seconds from the yes,
+with the tab in front, or a person slow to answer would allow a paste that came back empty.
+Allow this time ends as the tab leaves the site, and Site settings, Clipboard takes an
+Always allow back. Content keeps these from insecure pages, so only
 `https` pages and `localhost` ask. Our own pages, which are in no tab, get each kind's
 answer with no prompt.
 
