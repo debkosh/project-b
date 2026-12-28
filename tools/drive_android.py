@@ -4813,6 +4813,9 @@ def page_permissions():
         if was:
             adb("emu", "sensor", "set", "acceleration", was.group(1))
         adb("shell", "settings", "put", "system", "accelerometer_rotation", "1")
+        # Block, its last answer, is kept for the site, and the paste check asks there again.
+        adb("shell", "am", "force-stop", PACKAGE)
+        clear_data()
 
 
 def relaunch_on_the_phone():
@@ -8064,9 +8067,13 @@ def paste_in_a_page():
     key(4)  # The keyboard.
     before = len(served)
     tap(middle(still(lambda: find("page", text="Read it"))))
+    asks = until(lambda: find("shell", text=lambda t: "see the text and images you copy" in (t or "")), 10)
+    check("a page's own button asks before it reads the clipboard by script", asks is not None and not any(x.startswith("/read-text") for x in served[before:]), str(served[before:]))
+    if asks is not None:
+        answer(see_named("shell", "Block"))
     until(lambda: any(x.startswith("/read-text") for x in served[before:]), 10)
     read = [x for x in served[before:] if x.startswith("/read-text")]
-    check("a page's own button can't read the clipboard by script", read == ["/read-text?NotAllowedError"], str(read))
+    check("and blocked, it reads nothing", read == ["/read-text?NotAllowedError"], str(read))
     for shell in ("mwshell", "mkshell"):
         use_shell(shell)
         try:
