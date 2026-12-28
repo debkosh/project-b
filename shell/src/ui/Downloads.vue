@@ -258,7 +258,7 @@ onUnmounted(() => {
         role="dialog"
         aria-label="Downloads"
         tabindex="-1"
-        :style="{ top: at.top + 'px', right: at.right + 'px' }"
+        :style="{ top: at.top + 'px', right: at.right + 'px', maxHeight: `min(480px, calc(100vh - ${at.top + 8}px))` }"
         @pointerenter="onPointer(true)"
         @pointerleave="onPointer(false)"
         @focusin="onFocusIn"
@@ -392,7 +392,6 @@ onUnmounted(() => {
   position: fixed;
   outline: none;
   width: 340px;
-  max-height: min(480px, calc(100vh - 80px));
   overflow: auto;
   padding: 4px;
   box-sizing: border-box;

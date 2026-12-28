@@ -169,6 +169,7 @@ mock() {
     run "the region outlines on the mock engine" node shell/e2e/outlines.cjs
     run "the shell following the window's size on Android, on the mock engine" node shell/e2e/large-screens.cjs
     run "every shell's bars keep their controls apart at every width" node shell/e2e/toolbar-fit.cjs
+    run "a long panel stays inside the window and scrolls, in every shell" node shell/e2e/panels-scroll.cjs
     run "a tab's sound mark, the button or the badge, at every width" node shell/e2e/sound-mark.cjs
     run "the sound of tabs in a closed folder or group" node shell/e2e/closed-sound.cjs
     run "our pages grow with Android's font size, with nothing cut off" node shell/e2e/font-scale.cjs

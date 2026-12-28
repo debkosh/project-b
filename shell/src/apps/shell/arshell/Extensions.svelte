@@ -107,28 +107,30 @@
       {#if waiting}<span class="dot"></span>{/if}
     </button>
     {#if menu}
-      <div class="pbx-menu" use:shell role="group" aria-label="Extensions menu">
-        {#each extensions.buttons as b (b.id)}
-          <div class="row">
-            <button class="item" disabled={!b.enabled} onclick={() => open(b.id)}>
-              {@render icon(b)}
-              <span class="name">{b.name}</span>
+      <div class="pbx-menu ui-hang ui-hang-up" use:shell role="group" aria-label="Extensions menu">
+        <div class="list">
+          {#each extensions.buttons as b (b.id)}
+            <div class="row">
+              <button class="item" disabled={!b.enabled} onclick={() => open(b.id)}>
+                {@render icon(b)}
+                <span class="name">{b.name}</span>
+              </button>
+              <button class="pin" class:on={b.pinned} aria-label="{b.pinned ? 'Unpin' : 'Pin'} {b.name}" title={b.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar'} onclick={() => pinExtension(b.id, !b.pinned)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8" /><path d="M10 3.5h4v5.5l3.5 4.5h-11L10 9z" fill={b.pinned ? 'currentColor' : 'none'} /><path d="M12 13.5v7" /></svg>
+              </button>
+            </div>
+          {/each}
+          {#each extensions.asking as a (a.id)}
+            <button class="item asking" onclick={() => allow(a.id)}>
+              {@render icon(a)}
+              <span class="lines">
+                <span class="name">{a.name}</span>
+                <span class="asks">{a.mark ? offFor(a.mark) : 'Asks for more permissions'}</span>
+              </span>
             </button>
-            <button class="pin" class:on={b.pinned} aria-label="{b.pinned ? 'Unpin' : 'Pin'} {b.name}" title={b.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar'} onclick={() => pinExtension(b.id, !b.pinned)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8" /><path d="M10 3.5h4v5.5l3.5 4.5h-11L10 9z" fill={b.pinned ? 'currentColor' : 'none'} /><path d="M12 13.5v7" /></svg>
-            </button>
-          </div>
-        {/each}
-        {#each extensions.asking as a (a.id)}
-          <button class="item asking" onclick={() => allow(a.id)}>
-            {@render icon(a)}
-            <span class="lines">
-              <span class="name">{a.name}</span>
-              <span class="asks">{a.mark ? offFor(a.mark) : 'Asks for more permissions'}</span>
-            </span>
-          </button>
-        {/each}
-        {#if !extensions.buttons.length && !extensions.asking.length}<p class="off">All extensions are off</p>{/if}
+          {/each}
+          {#if !extensions.buttons.length && !extensions.asking.length}<p class="off">All extensions are off</p>{/if}
+        </div>
         <button class="item pbx-manage" onclick={manage}>Manage extensions</button>
       </div>
     {/if}
@@ -249,13 +251,17 @@
 
   .anchor {
     position: relative;
+    anchor-name: --puzzle;
   }
 
   /* A panel over the sidebar's foot, at its left. */
   .pbx-menu {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 0;
+    /* Under the window's own buttons, at its tallest. */
+    top: 40px;
+    bottom: calc(anchor(--puzzle top) + 6px);
+    left: anchor(--puzzle left);
+    display: flex;
+    flex-direction: column;
     width: 280px;
     padding: 4px;
     background: var(--surface);
@@ -263,6 +269,13 @@
     border-radius: 8px;
     box-shadow: var(--shadow-float);
     z-index: 2;
+  }
+
+  /* What scrolls, over Manage extensions. */
+  .list {
+    min-height: 32px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .row {
@@ -364,6 +377,7 @@
   }
 
   .pbx-manage {
+    flex: none;
     width: 100%;
     border-top: 1px solid var(--line);
   }

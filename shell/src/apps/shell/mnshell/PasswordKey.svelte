@@ -53,7 +53,7 @@
   >
   {#if open}
     {#key offer.id}
-      <div class="panel" style:left="{at.left}px" style:top="{at.top}px">
+      <div class="panel ui-hang" style:left="{at.left}px" style:top="{at.top}px">
         <PasswordSavePanel {offer} onclose={() => (open = false)} />
       </div>
     {/key}
@@ -71,7 +71,7 @@
   >
   {#if savedOpen}
     {#key tabId}
-      <div class="panel" style:left="{at.left}px" style:top="{at.top}px">
+      <div class="panel ui-hang" style:left="{at.left}px" style:top="{at.top}px">
         <SitePasswordsPanel {tab} onclose={() => (savedOpen = false)} />
       </div>
     {/key}
@@ -94,8 +94,11 @@
     color: var(--text);
   }
 
+  /* The panel in it scrolls, not this: its shadow shows. */
   .panel {
-    position: fixed;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
     z-index: 40;
   }
 

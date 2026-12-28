@@ -114,6 +114,10 @@ guide has the rules every feature follows.
 - **A panel from a button in the address field** (the star's, the key's) hangs from that
   button, at the star panel's width and padding. Enter saves; Escape or a press outside closes
   it. [bookmark-folders.md](bookmark-folders.md#what-the-person-sees).
+- **No panel is taller than its room.** It stops 8px inside the window and scrolls, and where its
+  last row leads to the rest (Manage passwords, Manage extensions), that row and the title stay
+  and only the list between them scrolls. `.ui-hang` in design.css does it. The owner, 2026-12-28:
+  "sheets like these should scroll not get cutpff right".
 - **A panel's text is one size and one weight under its title.** The title is 14px at 600
   (15px on a phone); everything else is 13px at 400 (14px on a phone), and what isn't picked
   is in --muted, not smaller or bolder. No words where the control already says it: a picture

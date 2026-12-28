@@ -166,6 +166,8 @@ function onKey(e) {
   z-index: 20;
   min-width: 220px;
   max-width: 320px;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
 }
 
 .ui-menu-item {

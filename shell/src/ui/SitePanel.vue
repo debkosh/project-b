@@ -236,8 +236,6 @@ onUnmounted(() => pop());
 .ui-site-panel {
   width: 360px;
   max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 80px);
-  overflow-y: auto;
   box-sizing: border-box;
   background: var(--surface);
   border: 1px solid var(--line);

@@ -549,15 +549,15 @@ function closeMarked() {
       @hover="(i) => (highlight = i)"
       @choose="go"
     />
-    <PermissionPrompt v-if="prompt && !open && !panel && !markedBookmark" :key="prompt.id" v-shell class="prompt" :prompt="prompt" />
-    <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt" :tab="activeTab" :site="site" @close="panel = false" />
-    <PasswordSavePanel v-if="saveOffer && saveOpen && !open && !markedBookmark" :key="saveOffer.id" v-shell class="prompt end" :offer="saveOffer" @close="saveOpen = false" />
-    <SitePasswordsPanel v-if="savedHere && savedOpen && !open && !markedBookmark" :key="activeTab.id" v-shell class="prompt end" :tab="activeTab" @close="savedOpen = false" />
+    <PermissionPrompt v-if="prompt && !open && !panel && !markedBookmark" :key="prompt.id" v-shell class="prompt ui-hang" :prompt="prompt" />
+    <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt ui-hang" :tab="activeTab" :site="site" @close="panel = false" />
+    <PasswordSavePanel v-if="saveOffer && saveOpen && !open && !markedBookmark" :key="saveOffer.id" v-shell class="prompt end ui-hang" :offer="saveOffer" @close="saveOpen = false" />
+    <SitePasswordsPanel v-if="savedHere && savedOpen && !open && !markedBookmark" :key="activeTab.id" v-shell class="prompt end ui-hang" :tab="activeTab" @close="savedOpen = false" />
     <TranslatePanel
       v-if="translatePanel && !open && !markedBookmark && !(saveOffer && saveOpen)"
       :key="`${activeTab.id}-${translateChoose}`"
       v-shell
-      class="prompt end"
+      class="prompt end ui-hang"
       :tab="activeTab"
       :choose="translateChoose"
       @close="translateOpen = false"
@@ -566,7 +566,7 @@ function closeMarked() {
       v-if="markedBookmark && !open"
       :key="marked.key"
       v-shell
-      class="prompt end"
+      class="prompt end ui-hang"
       :bookmark="markedBookmark"
       :list="state.bookmarks"
       :added="marked.new"
@@ -581,6 +581,7 @@ function closeMarked() {
    typing, and stays inside the bar. */
 .field {
   position: relative;
+  anchor-name: --field;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -809,16 +810,16 @@ input::placeholder {
 }
 
 .prompt {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
+  top: calc(anchor(--field bottom) + 6px);
+  left: anchor(--field left);
   z-index: 10;
 }
 
 /* The star's panel hangs from the field's end, under the star. */
 .prompt.end {
   left: auto;
-  right: 0;
+  right: anchor(--field right);
 }
 
 /* Touch: the field as tall as the buttons beside it. */

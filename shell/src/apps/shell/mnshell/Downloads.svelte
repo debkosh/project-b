@@ -108,7 +108,7 @@
 
 {#if open}
   <div class="cover" use:shell role="presentation" onpointerdown={(e) => e.target === e.currentTarget && close(false)}>
-    <div class="panel" role="dialog" aria-label="Downloads" style:top="{at.top}px" style:right="{at.right}px">
+    <div class="panel" role="dialog" aria-label="Downloads" style:top="{at.top}px" style:right="{at.right}px" style:max-height="min(480px, calc(100vh - {at.top + 8}px))">
       <div class="head">
         <span>Downloads</span>
         <button type="button" class="text-button quiet" disabled={!go.downloads.some((d) => d.state !== 'progress')} onclick={() => clearDownloads()}>Clear</button>
@@ -180,7 +180,6 @@
   .panel {
     position: fixed;
     width: 340px;
-    max-height: min(480px, calc(100vh - 80px));
     overflow: auto;
     padding: 4px;
     box-sizing: border-box;

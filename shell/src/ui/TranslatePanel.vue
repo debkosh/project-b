@@ -249,6 +249,11 @@ onUnmounted(() => {
   font-size: calc(13rem / 16);
 }
 
+/* Short, and its own menu hangs out of it. */
+.ui-translate.ui-hang {
+  overflow: visible;
+}
+
 /* One size and one weight under the title (docs/ux-guide.md). */
 .ui-translate .text-button {
   font-weight: 400;

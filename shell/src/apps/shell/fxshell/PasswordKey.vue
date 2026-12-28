@@ -74,8 +74,8 @@ watch([open, savedOpen, key], () => {
     <span class="ui-site-passwords-badge" aria-hidden="true">{{ savedBadge(saved) }}</span>
   </button>
   <Teleport to="body">
-    <SitePasswordsPanel v-if="!offer && saved && savedOpen" :key="activeTab.id" v-shell class="fx-save" :style="{ left: at.left + 'px', top: at.top + 'px' }" :tab="activeTab" @close="savedOpen = false" />
-    <PasswordSavePanel v-if="offer && open" :key="offer.id" v-shell class="fx-save" :style="{ left: at.left + 'px', top: at.top + 'px' }" :offer="offer" @close="open = false" />
+    <SitePasswordsPanel v-if="!offer && saved && savedOpen" :key="activeTab.id" v-shell class="fx-save ui-hang" :style="{ left: at.left + 'px', top: at.top + 'px' }" :tab="activeTab" @close="savedOpen = false" />
+    <PasswordSavePanel v-if="offer && open" :key="offer.id" v-shell class="fx-save ui-hang" :style="{ left: at.left + 'px', top: at.top + 'px' }" :offer="offer" @close="open = false" />
   </Teleport>
 </template>
 
@@ -115,7 +115,6 @@ watch([open, savedOpen, key], () => {
 
 <style>
 .fx-save {
-  position: fixed;
   z-index: 40;
 }
 </style>

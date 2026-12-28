@@ -71,7 +71,7 @@ onUnmounted(() => {
   <div ref="root" class="ui-site-passwords" role="dialog" :aria-label="heading" tabindex="-1">
     <h2 class="ui-site-passwords-head">{{ heading }}</h2>
     <p v-if="list?.check" class="ui-site-passwords-note">Showing or copying one asks for Touch ID or your password.</p>
-    <template v-if="list">
+    <div v-if="list" class="ui-site-passwords-list">
       <template v-for="l in list.logins" :key="l.id">
         <form v-if="view.editing?.id === l.id" class="ui-site-passwords-edit" :aria-label="`Edit ${who(l)}`" @submit.prevent="saveEdit">
           <label class="ui-site-passwords-label">
@@ -107,7 +107,7 @@ onUnmounted(() => {
           </button>
         </div>
       </template>
-    </template>
+    </div>
     <hr class="ui-site-passwords-rule" />
     <button type="button" class="link ui-site-passwords-manage" @click="manage">Manage passwords…</button>
   </div>
@@ -150,6 +150,23 @@ onUnmounted(() => {
   box-shadow: var(--shadow-float);
   color: var(--text);
   outline: none;
+  overflow-y: auto;
+}
+
+/* The logins scroll between the heading and Manage passwords, by the panel's edge. */
+.ui-site-passwords-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-site-passwords-list > * {
+  flex: none;
 }
 
 .ui-site-passwords-head {

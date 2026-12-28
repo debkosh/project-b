@@ -261,8 +261,8 @@ const marked = computed(() => siteMark(activeTab.value));
         <span v-if="item.title" class="url">{{ item.url }}</span>
       </li>
     </ul>
-    <PermissionPrompt v-if="prompt && !open && !panel" :key="prompt.id" v-shell class="prompt" :prompt="prompt" />
-    <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt" :tab="activeTab" :site="site" @close="panel = false" />
+    <PermissionPrompt v-if="prompt && !open && !panel" :key="prompt.id" v-shell class="prompt ui-hang" :prompt="prompt" />
+    <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt ui-hang" :tab="activeTab" :site="site" @close="panel = false" />
   </form>
 </template>
 
@@ -272,6 +272,7 @@ const marked = computed(() => siteMark(activeTab.value));
    suggestions it floats, and the panel continues it downwards. */
 .field {
   position: relative;
+  anchor-name: --field;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -343,9 +344,9 @@ const marked = computed(() => siteMark(activeTab.value));
 }
 
 .prompt {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
+  top: calc(anchor(--field bottom) + 6px);
+  left: anchor(--field left);
   z-index: 10;
 }
 

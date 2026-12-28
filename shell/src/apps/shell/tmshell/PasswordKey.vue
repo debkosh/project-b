@@ -72,8 +72,8 @@ watch([open, savedOpen, key], () => {
     <span aria-hidden="true">{{ saved > 9 ? '9+' : saved }}</span>
   </button>
   <Teleport to="body">
-    <SitePasswordsPanel v-if="!offer && saved && savedOpen" :key="activeTab.id" v-shell class="tm-save" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :tab="activeTab" @close="savedOpen = false" />
-    <PasswordSavePanel v-if="offer && open" :key="offer.id" v-shell class="tm-save" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :offer="offer" @close="open = false" />
+    <SitePasswordsPanel v-if="!offer && saved && savedOpen" :key="activeTab.id" v-shell class="tm-save ui-hang ui-hang-up" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :tab="activeTab" @close="savedOpen = false" />
+    <PasswordSavePanel v-if="offer && open" :key="offer.id" v-shell class="tm-save ui-hang ui-hang-up" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :offer="offer" @close="open = false" />
   </Teleport>
 </template>
 
@@ -81,7 +81,6 @@ watch([open, savedOpen, key], () => {
 /* Square, as the rest of this shell, with the shadow its floating lists have. */
 .tm-save.ui-password-save,
 .tm-save.ui-site-passwords {
-  position: fixed;
   z-index: 40;
   border-radius: 0;
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;

@@ -21,7 +21,7 @@ function choose(tab) {
     <button class="icon-button" :class="{ open }" type="button" aria-label="List all tabs" title="List all tabs" :aria-expanded="open" @click="open = !open">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4.5 4 4 4-4" /></svg>
     </button>
-    <div v-if="open" v-shell class="menu" role="group" aria-label="All tabs">
+    <div v-if="open" v-shell class="menu ui-hang" role="group" aria-label="All tabs">
       <button
         v-for="tab in state.tabs"
         :key="tab.id"
@@ -40,7 +40,7 @@ function choose(tab) {
 
 <style scoped>
 .all {
-  position: relative;
+  anchor-name: --all-tabs;
   flex: none;
 }
 
@@ -55,15 +55,12 @@ function choose(tab) {
 
 /* Floating, under its button, over the bar and the page. A long list scrolls. */
 .menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(anchor(--all-tabs bottom) + 8px);
+  right: anchor(--all-tabs right);
   z-index: 10;
   display: flex;
   flex-direction: column;
   width: 280px;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
   padding: 4px;
   box-sizing: border-box;
   background: var(--surface);

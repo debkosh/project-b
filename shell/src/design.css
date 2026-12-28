@@ -513,6 +513,23 @@ input[type='checkbox'] {
   font-family: ui-monospace, Menlo, monospace;
 }
 
+/* A panel hung from a button. It stops 8px inside the window, and what doesn't fit scrolls. The
+   shell says where it hangs from: top, or, for one that opens upwards, with -up, bottom. A
+   bar's panel hangs by CSS anchors, as its height has to be measured from the window. */
+.ui-hang {
+  position: fixed;
+  bottom: 8px;
+  height: fit-content;
+  max-height: stretch;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-hang-up {
+  top: 8px;
+  align-self: end;
+}
+
 /* The floating menu (ui/ContextMenu.vue, ui/MenuBar.svelte): a right-click's, the ☰'s and
    the menu bar's menus, in every shell. */
 /* Over the whole window, page included, so a press anywhere outside the menu closes it. */

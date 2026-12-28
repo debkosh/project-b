@@ -135,6 +135,21 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## A panel with 13 logins ran off the window's foot, 2026-12-28
+
+- **Seen:** by the owner, in Fox on a Mac: the key's "Passwords for" panel went past the window's foot,
+  with Manage passwords cut through and out of reach. It was so in all five desktop shells, and in a
+  short window the extensions' menu, and Standard's workspaces, did the same.
+- **Cause:** a panel under a button is as tall as what it holds unless told otherwise, and each had to be
+  told by itself. These were not. Fox's downloads and site settings had a limit that guessed how far
+  down the panel starts, 80px, and were 4px too tall under Fox's two bars.
+- **Seam:** narrow widths, for height: what hangs from something has to be measured against the window.
+- **Fix:** one rule, `.ui-hang` in design.css: fixed to the window, its button found by a CSS anchor, 8px
+  inside the window's foot, scrolling. The logins and the extensions are lists of their own between a
+  title and a last row that stay.
+- **Why it was missed:** the panel's checks had two logins, or opened none with ten, in a window 700 high.
+- **Guard:** shell/e2e/panels-scroll.cjs: every shell's panels with long lists, in windows 700 and 400 high.
+
 ## The phone's bar came and went without end at a page's end, 2026-12-28
 
 - **Seen:** by the owner, in native Mobile with the address at the foot: a flick up on a short

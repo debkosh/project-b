@@ -35,7 +35,7 @@ function run(action) {
     <button class="icon-button" :class="{ open }" type="button" aria-label="Menu" title="Menu" :aria-expanded="open" @click="open = !open">
       <svg width="14" height="12" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 1.5h12M1 6h12M1 10.5h12" /></svg>
     </button>
-    <div v-if="open" v-shell class="menu" role="menu" aria-label="Menu">
+    <div v-if="open" v-shell class="menu ui-hang" role="menu" aria-label="Menu">
       <template v-for="(group, i) in groups" :key="i">
         <div v-if="i > 0" class="line" role="separator"></div>
         <button v-for="item in group" :key="item.action" class="item" type="button" role="menuitem" :data-action="item.action" @click="run(item.action)">
@@ -49,7 +49,7 @@ function run(action) {
 
 <style scoped>
 .app-menu {
-  position: relative;
+  anchor-name: --app-menu;
   flex: none;
 }
 
@@ -60,9 +60,8 @@ function run(action) {
 
 /* Floating, under the button, against the window's right. */
 .menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(anchor(--app-menu bottom) + 8px);
+  right: anchor(--app-menu right);
   z-index: 10;
   width: 280px;
   padding: 4px;

@@ -109,31 +109,33 @@ watch(menu, (on) => {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/></svg>
         <span v-if="waiting" class="pbx-dot"></span>
       </button>
-      <div v-if="menu" v-shell class="pbx-menu" role="group" aria-label="Extensions menu">
-        <div v-for="b in extensions.buttons" :key="b.id" class="pbx-row">
-          <button type="button" class="pbx-item" :disabled="!b.enabled" @click="openFromMenu(b.id)">
-            <ExtensionIcon :src="b.icon" :name="b.name" />
-            <span class="pbx-name">{{ b.name }}</span>
+      <div v-if="menu" v-shell class="pbx-menu ui-hang" role="group" aria-label="Extensions menu">
+        <div class="pbx-list">
+          <div v-for="b in extensions.buttons" :key="b.id" class="pbx-row">
+            <button type="button" class="pbx-item" :disabled="!b.enabled" @click="openFromMenu(b.id)">
+              <ExtensionIcon :src="b.icon" :name="b.name" />
+              <span class="pbx-name">{{ b.name }}</span>
+            </button>
+            <button
+              type="button"
+              class="icon-button pbx-pin"
+              :class="{ 'pbx-pinned': b.pinned }"
+              :aria-label="(b.pinned ? 'Unpin ' : 'Pin ') + b.name"
+              :title="b.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar'"
+              @click="pinExtension(b.id, !b.pinned)"
+            >
+              <PinIcon :on="b.pinned" />
+            </button>
+          </div>
+          <button v-for="a in extensions.asking" :key="a.id" type="button" class="pbx-item pbx-asking" @click="allow(a.id)">
+            <ExtensionIcon :src="a.icon" :name="a.name" />
+            <span class="pbx-lines">
+              <span class="pbx-name">{{ a.name }}</span>
+              <span class="pbx-asks">{{ a.mark ? offFor(a.mark) : 'Asks for more permissions' }}</span>
+            </span>
           </button>
-          <button
-            type="button"
-            class="icon-button pbx-pin"
-            :class="{ 'pbx-pinned': b.pinned }"
-            :aria-label="(b.pinned ? 'Unpin ' : 'Pin ') + b.name"
-            :title="b.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar'"
-            @click="pinExtension(b.id, !b.pinned)"
-          >
-            <PinIcon :on="b.pinned" />
-          </button>
+          <p v-if="!extensions.buttons.length && !extensions.asking.length" class="pbx-empty">All extensions are off</p>
         </div>
-        <button v-for="a in extensions.asking" :key="a.id" type="button" class="pbx-item pbx-asking" @click="allow(a.id)">
-          <ExtensionIcon :src="a.icon" :name="a.name" />
-          <span class="pbx-lines">
-            <span class="pbx-name">{{ a.name }}</span>
-            <span class="pbx-asks">{{ a.mark ? offFor(a.mark) : 'Asks for more permissions' }}</span>
-          </span>
-        </button>
-        <p v-if="!extensions.buttons.length && !extensions.asking.length" class="pbx-empty">All extensions are off</p>
         <div class="pbx-line"></div>
         <button type="button" class="pbx-item pbx-manage" @click="manage">Manage extensions</button>
       </div>
@@ -201,15 +203,17 @@ watch(menu, (on) => {
 
 .pbx-puzzle {
   position: relative;
+  anchor-name: --puzzle;
 }
 
 /* A floating surface under the puzzle piece, over the page's top-right, with the shadow
    the address bar's suggestions have. */
 .pbx-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(anchor(--puzzle bottom) + 8px);
+  right: anchor(--puzzle right);
   z-index: 10;
+  display: flex;
+  flex-direction: column;
   width: 280px;
   padding: 4px;
   box-sizing: border-box;
@@ -217,6 +221,13 @@ watch(menu, (on) => {
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow-float);
+}
+
+/* What scrolls, over Manage extensions. */
+.pbx-list {
+  min-height: 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pbx-row {
@@ -258,6 +269,7 @@ watch(menu, (on) => {
 }
 
 .pbx-manage {
+  flex: none;
   width: 100%;
 }
 
@@ -308,6 +320,7 @@ watch(menu, (on) => {
 }
 
 .pbx-line {
+  flex: none;
   height: 1px;
   margin: 4px 0;
   background: var(--line);
