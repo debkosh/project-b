@@ -15,6 +15,15 @@ order.
    sign-in fields ([password-autofill.md](password-autofill.md), "Detection"). It is checked
    in a real Chromium, so it is measured again on the new one: the script prints the scores
    before and after. Then `tools/test.sh mock`, and commit the three files it names.
+4. What Chrome sets in its own code, by reading. Content gives an embedder its defaults and
+   leaves the rest to it, so a thing Chrome has on can be off in ours with nothing failing.
+   Compare the new version with ours in four places: Chrome's start-up
+   (`chrome/app/chrome_main_delegate.cc`), the settings it gives a profile's and the system's
+   network (`chrome/browser/net`), its answers to content
+   (`chrome/browser/chrome_content_browser_client.cc`), and the delegates it hands content. For
+   each difference, write down what a person would notice or lose without it and what it takes
+   to have it, and send that list to the orchestrator. Within a major, the diff of those files
+   between the two versions is enough.
 
 ## tools/chromium-upgrade.sh
 
