@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -562,6 +563,64 @@ func TestTabsAPI(t *testing.T) {
 	json.Unmarshal(r.call("windows.getCurrent", `[{"populate":true}]`, 0).Result, &w)
 	if w["id"] != 1.0 || w["focused"] != true || len(w["tabs"].([]any)) != 1 {
 		t.Fatalf("windows.getCurrent: %v", w)
+	}
+}
+
+// A sleeping tab is discarded and unloaded to an extension, as in Chrome, and one that wakes is
+// loading until its page is there: never complete before.
+func TestAnExtensionHearsOfASleepingTab(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	r.install()
+	r.visit("https://example.com/")
+	first := r.activeID()
+	r.shell(`{"t":"newTab"}`)
+	r.waitFor(isTabs(2))
+	r.lay(r.activeID())
+	before := len(r.events("tabs.onUpdated"))
+	heard := func() (changes []string) {
+		for _, e := range r.events("tabs.onUpdated")[before:] {
+			var args []json.RawMessage
+			json.Unmarshal(e.Args, &args)
+			if string(args[0]) == itoa(first) {
+				changes = append(changes, string(args[1]))
+			}
+		}
+		return changes
+	}
+	ids := func(query string) (ids []engine.TabID) {
+		var all []struct{ ID engine.TabID }
+		json.Unmarshal(r.call("tabs.query", query, 0).Result, &all)
+		for _, t := range all {
+			ids = append(ids, t.ID)
+		}
+		return ids
+	}
+
+	r.shell(`{"t":"sleepTab","id":` + itoa(first) + `}`)
+	r.e.Settle()
+	var got map[string]any
+	json.Unmarshal(r.call("tabs.get", `[`+itoa(first)+`]`, 0).Result, &got)
+	if got["discarded"] != true || got["status"] != "unloaded" || got["url"] != "https://example.com/" {
+		t.Fatalf("tabs.get of a sleeping tab: %v", got)
+	}
+	for _, query := range []string{`[{"discarded":true}]`, `[{"status":"unloaded"}]`} {
+		if got := ids(query); !slices.Equal(got, []engine.TabID{first}) {
+			t.Fatalf("tabs.query %s: %v", query, got)
+		}
+	}
+	if got := ids(`[{"discarded":false}]`); len(got) == 0 || slices.Contains(got, first) {
+		t.Fatalf("the tabs awake: %v", got)
+	}
+
+	r.call("tabs.update", `[`+itoa(first)+`,{"active":true}]`, 0)
+	r.lay(first)
+	r.e.Settle()
+	for _, loading := range []bool{true, false} {
+		r.on(func() { r.a.Tabs.HandleLoadingChanged(first, loading) })
+	}
+	want := []string{`{"discarded":true,"status":"unloaded"}`, `{"discarded":false,"status":"loading"}`, `{"status":"complete"}`}
+	if got := heard(); !slices.Equal(got, want) {
+		t.Fatalf("tabs.onUpdated said %v, not %v", got, want)
 	}
 }
 

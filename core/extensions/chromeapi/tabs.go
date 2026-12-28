@@ -33,8 +33,12 @@ type tab struct {
 	FavIconURL      string       `json:"favIconUrl,omitempty"`
 }
 
+// status is Chrome's word for how far a tab's page is. One asleep has none loaded.
 func status(t tabs.Tab) string {
-	if t.Loading {
+	switch {
+	case t.Asleep:
+		return "unloaded"
+	case t.Loading:
 		return "loading"
 	}
 	return "complete"
@@ -52,6 +56,7 @@ func (a *API) tabFor(e engine.Extension, t tabs.Tab) tab {
 		ID: t.ID, Index: a.index(t.ID),
 		GroupID: -1, WindowID: int(w), Selected: active, Highlighted: active, Active: active,
 		LastAccessed:    float64(a.accessed[t.ID].UnixMilli()),
+		Discarded:       t.Asleep,
 		AutoDiscardable: true, Status: status(t),
 	}
 	if a.sees(e, t) {
@@ -119,6 +124,7 @@ func init() {
 			LastFocusedWindow *bool            `json:"lastFocusedWindow"`
 			Highlighted       *bool            `json:"highlighted"`
 			Pinned            *bool            `json:"pinned"`
+			Discarded         *bool            `json:"discarded"`
 			Status            *string          `json:"status"`
 			WindowID          *engine.WindowID `json:"windowId"`
 			Index             *int             `json:"index"`
@@ -152,6 +158,7 @@ func init() {
 				q.CurrentWindow != nil && *q.CurrentWindow != (w == current) ||
 				q.LastFocusedWindow != nil && *q.LastFocusedWindow != (w == front) ||
 				q.Pinned != nil && *q.Pinned ||
+				q.Discarded != nil && *q.Discarded != t.Asleep ||
 				q.Status != nil && *q.Status != status(t) ||
 				q.WindowID != nil && *q.WindowID != w ||
 				q.Index != nil && *q.Index != a.index(t.ID) {
@@ -276,6 +283,10 @@ func (a *API) TabsChanged() {
 	in := map[engine.TabID]engine.WindowID{}
 	all := web(a.tabs.All())
 	for _, t := range all {
+		// What changed in one they know is TabChanged's to tell.
+		if was, ok := a.known[t.ID]; ok {
+			t = was
+		}
 		now[t.ID] = t
 		in[t.ID] = a.tabs.WindowOf(t.ID)
 	}
@@ -317,12 +328,17 @@ func (a *API) TabsChanged() {
 	a.known, a.knownIn, a.active = now, in, active
 }
 
-// TabChanged tells the extensions what changed in one tab: its status, and for those
-// that may see them its address, title and icon.
+// TabChanged tells the extensions what changed in one tab: its status, whether it sleeps, and for
+// those that may see them its address, title and icon.
 func (a *API) TabChanged(t tabs.Tab) {
 	was, ok := a.known[t.ID]
 	if !ok {
 		return
+	}
+	// A tab wakes a moment before the engine says that its page loads, and "complete" in between
+	// would send an extension to a page that isn't there yet.
+	if was.Asleep && !t.Asleep {
+		t.Loading = true
 	}
 	a.known[t.ID] = t
 	// A tab that went to another page starts again with what its buttons show everywhere.
@@ -336,6 +352,9 @@ func (a *API) TabChanged(t tabs.Tab) {
 		change := map[string]any{}
 		if status(t) != status(was) {
 			change["status"] = status(t)
+		}
+		if t.Asleep != was.Asleep {
+			change["discarded"] = t.Asleep
 		}
 		if a.sees(e, t) {
 			if t.URL != was.URL {

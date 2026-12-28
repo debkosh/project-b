@@ -15,7 +15,7 @@ Agreed with the orchestrator, 2026-12-25: good enough to use, not every measurem
   engine doesn't know (`unknown`).
 - **Standard and Curve** draw a sleeping tab and have Put Tab to Sleep. In the other layouts tabs
   sleep and wake too, and show it later.
-- **Later:** phones; Shift+Esc on Linux; extensions' `tabs.discard` and `discarded`; what a tab
+- **Later:** phones; Shift+Esc on Linux; extensions' `tabs.discard`; what a tab
   freed, so its tip says "Sleeping" alone; and "Counted as Activity Monitor does", until measured.
 
 Seen in the real app on a Mac, 2026-12-25, by `tools/check_sleeping_tabs.py`: a page holding 80 MB
@@ -131,8 +131,8 @@ Existing Chromium parts, no patch to Chromium:
 
 The engine answers two questions, "why must this tab stay awake?" and "what does each process
 use, and for which tabs?", and does one thing, "sleep this tab", saying whether it did, as
-content may refuse. Go owns the clock, the rules and the setting. `chrome.tabs.discard` and a
-tab's `discarded` become true to extensions.
+content may refuse. Go owns the clock, the rules and the setting. A sleeping tab is
+`discarded` to extensions ([extensions.md](extensions.md)).
 
 **The spike, before any UI,** on the Mac: a slept tab's process really ends and its memory comes
 back, measured with 20 tabs before and after; the back list and the scroll position survive the

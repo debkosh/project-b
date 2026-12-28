@@ -214,6 +214,12 @@ event, and `tabs.query` finds no tab by what the caller can't see. The sites its
 don't count, and files only for one loaded from a folder (`seesPage` in
 `core/extensions/chromeapi`).
 
+**A sleeping tab** ([sleeping-tabs.md](sleeping-tabs.md)) is `discarded: true` with the status
+`unloaded`, in every answer, in `tabs.query` and in `tabs.onUpdated`, as in Chrome. One that wakes
+goes to `loading`, never to `complete` before its page is there. A tab restored at start and not
+shown yet is the same to us, so it is `discarded` too; Chrome has it `unloaded` alone (2026-12-28).
+`tabs.discard`, by which an extension puts a tab to sleep, isn't there yet.
+
 **A window always has a tab** ([windows.md](windows.md#every-window-has-a-tab-decided-2026-11-18)), as in Chrome: its last
 tab closing, an extension's `tabs.remove` among the ways, closes the window, and is
 `tabs.onRemoved` with `isWindowClosing` true, as for a tab that closed with its window.
