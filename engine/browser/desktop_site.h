@@ -35,6 +35,11 @@ void Follow(content::WebContents* contents);
 content::NavigationController::UserAgentOverrideOption OptionFor(content::WebContents* contents,
                                                                  const GURL& url);
 
+// Whether url is the Chrome Web Store's while extensions are on. It tells a phone to use a
+// computer, so it always hears the desktop's user agent; its pages keep a phone's layout
+// (ContentBrowserClient::OverrideWebPreferences).
+bool IsStore(const GURL& url);
+
 // Whether the page contents shows was loaded as its desktop site.
 bool Shown(content::WebContents* contents);
 

@@ -51,6 +51,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var groups = listOf<JSONObject>()
     private var workspaces = listOf<JSONObject>()
     private var update: JSONObject? = null
+    // Go's word on the extensions, null while they are off.
+    private var extensions: JSONObject? = null
     private var tones: JSONObject? = null
     private var theme = "system"
     private var addressBarPosition = "bottom"
@@ -394,6 +396,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 ask()
                 draw()
                 askLeaving(m.optJSONObject("leaving"))
+                askExtension()
             }
             // A site's question, come or gone; and another tab made active, whose own shows.
             "permissionPrompts" -> {
@@ -461,6 +464,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 open("bookmark")
             }
             "leaving" -> askLeaving(m.optJSONObject("leaving"))
+            "extensions" -> {
+                take(m)
+                askExtension()
+                if (sheet == "extensions") open("extensions", again = true)
+            }
             "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
@@ -541,6 +549,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         list("groups")?.let { groups = it }
         list("workspaces")?.let { workspaces = it }
         if (m.has("update")) update = m.optJSONObject("update")
+        if (m.has("extensions")) extensions = m.optJSONObject("extensions")
         m.optJSONObject("tones")?.let { tones = it }
         if (m.has("theme")) theme = m.getString("theme")
         if (m.has("addressBarPosition")) addressBarPosition = m.getString("addressBarPosition")
@@ -1050,6 +1059,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (name.isNotEmpty()) bars(true)
         val made = when (name) {
             "menu" -> menuSheet()
+            "extensions" -> extensionsSheet()
             "group" -> groupSheetView()
             "card" -> cardSheet()
             "link" -> linkSheetView()
@@ -1298,6 +1308,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (workspaces.size > 1) {
             s.content.addView(sheetRow(context, palette, "workspace", "Workspaces", "chevron") { workspaceList(s) })
         }
+        if (extensions != null) {
+            s.content.addView(sheetRow(context, palette, "extensions", "Extensions", "chevron") { open("extensions") })
+        }
         if (update?.optString("phase") == "ready") {
             s.content.addView(sheetRow(context, palette, "update", "Install update to ${update?.optString("version")}") {
                 send(JSONObject().put("t", "relaunch")); open("")
@@ -1308,6 +1321,78 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             send(JSONObject().put("t", "run").put("text", "app.settings"))
         })
         return s
+    }
+
+    // The extensions, as the web Mobile shell's sheet (mwshell/Extensions.svelte): a row each,
+    // which opens it, its settings at the row's end; then the store and Manage extensions.
+    private fun extensionsSheet(): View {
+        val s = Sheet(context, "Extensions", palette) { open("") }
+        val told = { t: String, id: String, more: JSONObject.() -> Unit -> open(""); send(JSONObject().put("t", t).put("extension", id).apply(more)) }
+        val buttons = extensions?.optJSONArray("buttons") ?: JSONArray()
+        for (i in 0 until buttons.length()) {
+            val b = buttons.getJSONObject(i)
+            val id = b.getString("id")
+            val name = b.optString("name")
+            val row = sheetRow(context, palette, null, name, enabled = b.optBoolean("enabled"), note = b.optString("badge").take(4).ifEmpty { null }) {
+                told("extensionClick", id) { put("rect", JSONObject()) }
+            } as LinearLayout
+            Favicons.of(b.optString("icon"))?.let {
+                row.addView(android.widget.ImageView(context).apply { setImageBitmap(it); alpha = if (b.optBoolean("enabled")) 1f else 0.38f }, 0,
+                    LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
+            }
+            s.content.addView(LinearLayout(context).apply {
+                addView(row, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(IconButton(context, "settings", "Settings for $name").apply {
+                    ink = palette.icon; press = palette.press
+                    setOnClickListener { told("extensionDetails", id) {} }
+                }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            })
+        }
+        if ((extensions?.optInt("installed") ?: 0) > 0) {
+            if (buttons.length() == 0) s.content.addView(label(context, 14f, palette.muted).apply { text = "All extensions are off"; setPadding(dp(20), dp(14), dp(20), dp(14)) })
+            s.content.addView(hairline(context, palette))
+        }
+        s.content.addView(sheetRow(context, palette, "plus", "Get extensions") { told("extensionOpenStore", "") {} })
+        s.content.addView(sheetRow(context, palette, "extensions", "Manage extensions") { told("extensionsManage", "") {} })
+        return s
+    }
+
+    // Go's question about adding or removing an extension, or more that one asks for, in the
+    // web Mobile shell's words. Go sends the state again with each change, the question with it.
+    private var extensionQuestion = 0
+    private fun askExtension() {
+        val p = extensions?.optJSONObject("prompt")
+        val number = p?.optInt("number") ?: 0
+        if (number == extensionQuestion) return
+        if (extensionQuestion != 0) confirmShown?.end(false)
+        extensionQuestion = number
+        if (p != null) {
+            confirmShown?.end(false)
+            val name = "\"${p.optString("name")}\""
+            val update = p.optBoolean("update")
+            val more = p.optBoolean("more")
+            val remove = p.optBoolean("remove")
+            val can = p.optJSONArray("can") ?: JSONArray()
+            val lines = ArrayList<String>()
+            if (!remove) {
+                lines.add(if (more) "It also wants to:" else "Version ${p.optString("version")}" + if (update) " also wants:" else "")
+                for (i in 0 until can.length()) lines.add("•  " + can.getJSONObject(i).optString("words"))
+                if (can.length() == 0) lines.add("No special access")
+            }
+            val v = Confirm(context, palette,
+                if (more) "$name asks for more permissions" else if (update) "$name asks for more" else if (remove) "Remove $name?" else "Add $name?",
+                lines.joinToString("\n"), if (update || more) "Allow" else if (remove) "Remove" else "Add extension", danger = false,
+                no = if (more) "Don't allow" else if (update) "Keep off" else "Cancel", waits = true) { yes ->
+                confirmShown = null
+                send(JSONObject().put("t", "extensionAnswerPrompt").put("question", number).put("on", yes))
+                backClosesNow()
+                report()
+            }
+            confirmShown = v
+            addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+        backClosesNow()
+        report()
     }
 
     // Workspaces, in the menu sheet: where new tabs open, a tick on the one chosen.

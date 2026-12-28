@@ -7,12 +7,14 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/shell_page.h"
 #include "project_b/engine/browser/window.h"
+#include "project_b/engine/extensions/browser/extensions.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 
 namespace project_b {
@@ -81,7 +83,10 @@ void ExtensionPopup::OnDidStopFirstLoad() {
   }
   shown_ = true;
 #if BUILDFLAG(IS_ANDROID)
-  window()->window->SetPopupContents(host_contents());
+  window()->window->SetPopupContents(
+      host_contents(), extension()->id(), extension()->name(),
+      Extensions::Get()->IconOf(extension()->id()));
+  window()->window->SetPopupHeight(size_.height());
 #else
   window()->window->SetPopupView(host_contents()->GetNativeView(), anchor_,
                                  size_);
@@ -95,13 +100,15 @@ bool ExtensionPopup::IsBackgroundPage() const {
 
 void ExtensionPopup::RenderFrameCreated(content::RenderFrameHost* frame_host) {
   extensions::ExtensionHost::RenderFrameCreated(frame_host);
-#if !BUILDFLAG(IS_ANDROID)
-  // The page's own frame, which may be made before the page it is for is shown. On a phone
-  // the window says the popup's size.
+  // The page's own frame, which may be made before the page it is for is shown.
   if (!frame_host->GetParentOrOuterDocument()) {
+#if BUILDFLAG(IS_ANDROID)
+    // The sheet has the window's width, and is as tall as the page would be.
+    frame_host->GetRenderViewHost()->EnablePreferredSizeMode();
+#else
     frame_host->GetView()->EnableAutoResize(kMinSize, kMaxSize);
-  }
 #endif
+  }
 }
 
 void ExtensionPopup::ResizeDueToAutoResize(content::WebContents* web_contents,
@@ -114,6 +121,16 @@ void ExtensionPopup::ResizeDueToAutoResize(content::WebContents* web_contents,
   }
 #endif
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void ExtensionPopup::UpdatePreferredSize(content::WebContents* web_contents,
+                                         const gfx::Size& pref_size) {
+  size_ = pref_size;
+  if (shown_ && window()) {
+    window()->window->SetPopupHeight(pref_size.height());
+  }
+}
+#endif
 
 bool ExtensionPopup::HandleKeyboardEvent(
     content::WebContents* source,

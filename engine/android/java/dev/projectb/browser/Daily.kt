@@ -326,7 +326,15 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
  */
 @SuppressLint("ViewConstructor")
 class Confirm(context: Context, palette: Palette, title: String, line: String, yes: String, danger: Boolean,
-              no: String = "Cancel", body: View? = null, said: String = line, private val answer: (Boolean) -> Unit) : FrameLayout(context) {
+              no: String = "Cancel", body: View? = null, said: String = line, waits: Boolean = false, private val answer: (Boolean) -> Unit) : FrameLayout(context) {
+    // A question a page can bring up takes no press in its first half second (Wait).
+    private val wait = if (waits) Wait(this) { card } else null
+    override fun dispatchTouchEvent(e: MotionEvent) = wait?.touch(e) == true || super.dispatchTouchEvent(e)
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = wait?.key(e) == true || super.dispatchKeyEvent(e)
+    override fun onWindowFocusChanged(on: Boolean) {
+        super.onWindowFocusChanged(on)
+        wait?.windowFocus(on)
+    }
     private var done = false
     private val card = LinearLayout(context)
     private var over: Over? = null
@@ -362,7 +370,7 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
             }
         },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(8) })
-        buttons.addView(textButton(context, palette, yes, primary = true) { end(true) }.apply {
+        buttons.addView(textButton(context, palette, yes, primary = true) { if (wait?.early() != true) end(true) }.apply {
             if (danger) background = rounded(palette.danger, dpf(8))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
         card.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })

@@ -32,7 +32,8 @@ const where = {
   // Android keeps each app's data from the others, so a phone has no browser to bring
   // things over from.
   import: () => !phone,
-  extensions: () => !phone && !!extensionsSection?.shown(),
+  // A phone turns them on there; a computer in Flags, where they start on.
+  extensions: () => !!extensionsSection && (phone || extensionsSection.shown()),
   // Secure DNS's provider, once it's on, and the custom template while Custom is chosen.
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>

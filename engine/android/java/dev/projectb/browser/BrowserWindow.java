@@ -99,8 +99,9 @@ final class BrowserWindow extends FrameLayout {
     private int footColor = -1;
     private boolean hasFrame;
     private FrameLayout.LayoutParams pageParams = matchParent();
-    // Over everything while an extension's popup is open.
-    private FrameLayout popupHolder;
+    // Over everything while an extension's popup is open, and the popup's page in it.
+    private ExtensionSheet popup;
+    private ContentView popupView;
     // Five numbers a region, x, y, w, h and what a press there does, in order: the first that
     // holds a point decides. None holds it: the page.
     private double[] regions = new double[0];
@@ -481,24 +482,51 @@ final class BrowserWindow extends FrameLayout {
         nativeShell = null;
     }
 
-    /** An extension's popup: its page over the foot of the window. A press above it closes it. */
+    /** An extension's popup: its page in a sheet over the shell and the page (ExtensionSheet). */
     @CalledByNative
-    private void showPopup(WebContents contents) {
+    private void showPopup(WebContents contents, String id, String name, String icon) {
         removePopup();
-        popupHolder = new FrameLayout(getContext());
-        popupHolder.setOnClickListener(v -> BrowserWindowJni.get().popupDismissed(nativeWindow));
-        FrameLayout.LayoutParams foot =
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT, getHeight() * 6 / 10, Gravity.BOTTOM);
-        attach(contents, popupHolder, foot);
-        addView(popupHolder, matchParent());
+        popup =
+                new ExtensionSheet(
+                        getContext(), name, icon, 0xff000000 | (isDark() ? pageDark : pageLight), isDark(),
+                        new ExtensionSheet.Host() {
+                            @Override
+                            public void close() {
+                                BrowserWindowJni.get().popupDismissed(nativeWindow);
+                            }
+
+                            @Override
+                            public void details() {
+                                close();
+                                shellMessage("{\"t\":\"extensionDetails\",\"extension\":\"" + id + "\"}");
+                            }
+
+                            @Override
+                            public void moved(int px) {
+                                View v = popupView;
+                                BrowserWindowJni.get()
+                                        .contentsMoved(nativeWindow, contents, v.getLeft(), v.getTop() + px, v.getWidth(), v.getHeight());
+                                // A native shell draws over every page, its bar at the foot too.
+                                if (nativeShell != null) shellHolder.setClipBounds(new Rect(0, 0, getWidth(), v.getTop() + px));
+                            }
+                        });
+        popupView = attach(contents, popup, matchParent());
+        addView(popup, matchParent());
         contents.updateWebContentsVisibility(Visibility.VISIBLE);
     }
 
     @CalledByNative
+    private void setPopupHeight(int dip) {
+        if (popup != null) popup.ask(Math.round(dip * density));
+    }
+
+    @CalledByNative
     private void removePopup() {
-        if (popupHolder != null) removeView(popupHolder);
-        popupHolder = null;
+        if (popup == null) return;
+        removeView(popup);
+        if (shellHolder != null) shellHolder.setClipBounds(null);
+        popup = null;
+        popupView = null;
     }
 
     /** A new tab's view, hidden until showPage. The engine tells its page it's hidden. */

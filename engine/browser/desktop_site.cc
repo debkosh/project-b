@@ -8,7 +8,9 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "project_b/engine/common/extensions_on.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -39,6 +41,9 @@ Sites& sites() {
 // The site's choice for url: by its registrable domain, or its host where it has none, as
 // Go keeps it (core/sites SiteOf).
 bool For(const GURL& url) {
+  if (IsStore(url)) {
+    return true;
+  }
   if (!url.SchemeIsHTTPOrHTTPS()) {
     return sites().by_default;
   }
@@ -90,6 +95,15 @@ blink::UserAgentOverride DesktopUserAgent() {
 #endif
 
 }  // namespace
+
+bool IsStore(const GURL& url) {
+#if BUILDFLAG(IS_ANDROID)
+  return ExtensionsOn() && url.SchemeIs(url::kHttpsScheme) &&
+         url.host() == "chromewebstore.google.com";
+#else
+  return false;
+#endif
+}
 
 void SetSites(bool by_default, std::vector<std::string> domains) {
   sites().by_default = by_default;

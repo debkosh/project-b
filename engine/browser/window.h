@@ -141,9 +141,14 @@ class Window {
 #endif
 
 #if BUILDFLAG(PB_EXTENSIONS) && BUILDFLAG(IS_ANDROID)
-  // A popup's page, at the foot of the window over the shell and the page. A press outside
-  // it closes it, as the back key does.
-  void SetPopupContents(content::WebContents* contents);
+  // A popup's page, in a sheet over the shell and the page that says whose it is. A press
+  // beside it closes it, as the back key does.
+  void SetPopupContents(content::WebContents* contents,
+                        const std::string& id,
+                        const std::string& name,
+                        const std::string& icon);
+  // How tall the page would be. The sheet is, as far as there is room.
+  void SetPopupHeight(int dip);
   void RemovePopupContents(content::WebContents* contents);
   // For Chromium's file chooser.
   gfx::NativeWindow native_window() const;

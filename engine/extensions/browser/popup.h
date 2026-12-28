@@ -4,6 +4,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 #include "extensions/browser/extension_host.h"
 #include "project_b/engine/browser/engine.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -40,6 +41,10 @@ class ExtensionPopup : public extensions::ExtensionHost {
   void RenderFrameCreated(content::RenderFrameHost* frame_host) override;
   void ResizeDueToAutoResize(content::WebContents* web_contents,
                              const gfx::Size& new_size) override;
+#if BUILDFLAG(IS_ANDROID)
+  void UpdatePreferredSize(content::WebContents* web_contents,
+                           const gfx::Size& pref_size) override;
+#endif
   bool HandleKeyboardEvent(content::WebContents* source,
                            const input::NativeWebKeyboardEvent& event) override;
   void OnWebContentsLostFocus(

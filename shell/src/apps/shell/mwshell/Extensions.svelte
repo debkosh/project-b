@@ -1,11 +1,13 @@
 <script>
-  import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
+  import { answerExtensionPrompt, getExtensions, manageExtensions, partlyDetails, pressExtension } from '@/sdk/extensions.js';
   import { question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
+  import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
-  // The extensions, from the menu: a row each, which opens it, with its pin, then Manage
-  // extensions; and the install or removal prompt over the window. The classes and labels
+  // The extensions, from the menu: a row each, which opens it, its settings at the row's end,
+  // then the store and Manage extensions; and the install or removal prompt over the window. An
+  // extension's popup is a sheet of the window's own (engine/android, ExtensionSheet.kt). The classes and labels
   // are what tools/drive_extensions.py finds them by (docs/shells.md).
   let { extensions, open, onclose } = $props();
 
@@ -31,16 +33,19 @@
             data-extension={b.id}
             disabled={!b.enabled}
             aria-label={b.title || b.name}
-            onclick={(e) => pressExtension(b.id, e.currentTarget)}
+            onclick={(e) => { pressExtension(b.id, e.currentTarget); onclose(); }}
           >
             {@render icon(b)}
             <span class="name">{b.name}</span>
             {#if b.badge}<span class="pbx-badge">{b.badge.slice(0, 4)}</span>{/if}
           </button>
-          <button class="pin" class:on={b.pinned} aria-label="{b.pinned ? 'Unpin' : 'Pin'} {b.name}" onclick={() => pinExtension(b.id, !b.pinned)}>{b.pinned ? 'Pinned' : 'Pin'}</button>
+          <button class="more" aria-label="Settings for {b.name}" onclick={() => { onclose(); partlyDetails(b.id); }}><Icon name="settings" /></button>
         </div>
       {/each}
-      <button class="item pbx-manage" onclick={() => { onclose(); manageExtensions(); }}>Manage extensions</button>
+      {#if !extensions.buttons.length && extensions.installed}<p class="off">All extensions are off</p>{/if}
+      {#if extensions.installed}<div class="rule" role="separator"></div>{/if}
+      <button class="item" onclick={() => { onclose(); getExtensions(); }}><Icon name="plus" />Get extensions</button>
+      <button class="item pbx-manage" onclick={() => { onclose(); manageExtensions(); }}><Icon name="extensions" />Manage extensions</button>
     </div>
   </Sheet>
 {/if}
@@ -79,9 +84,13 @@
     align-items: center;
   }
 
-  .item {
+  .row > .item {
     flex: 1;
     min-width: 0;
+  }
+
+  .item {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 16px;
@@ -116,21 +125,37 @@
     line-height: calc(14rem / 16);
   }
 
-  .pin {
-    flex: none;
-    height: 48px;
-    margin-right: 12px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    background: none;
-    color: var(--text);
-    font-size: calc(13rem / 16);
+  .item:disabled {
+    opacity: 0.4;
   }
 
-  .pin.on {
-    border-color: transparent;
-    background: var(--accent-soft);
+  .item :global(svg),
+  .more {
+    color: var(--icon);
+  }
+
+  .more {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-right: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .off {
+    margin: 0;
+    padding: 14px 20px;
+    color: var(--muted);
+    font-size: calc(14rem / 16);
+  }
+
+  .rule {
+    margin: 4px 0;
+    border-top: 1px solid var(--line);
   }
 
   .letter {

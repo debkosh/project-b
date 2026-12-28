@@ -623,6 +623,9 @@ void ContentBrowserClient::OverrideWebPreferences(
   // kWebKitFontScaleFactor): a page with <meta name="text-scale" content="scale"> grows
   // its text by it, ours among them, and the furthest zoom grows with it.
   prefs->font_scale_factor = Engine::font_scale();
+  if (desktop_site::IsStore(web_contents->GetVisibleURL())) {
+    prefs->viewport_meta_enabled = true;
+  }
 #endif
 }
 

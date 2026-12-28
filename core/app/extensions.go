@@ -216,6 +216,8 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 				m.DismissMarked()
 			case "extensionLaterMarked":
 				m.LaterMarked()
+			case "extensionOpenStore":
+				a.Tabs.OpenBeside(a.Tabs.ActiveIn(w), links.WebStore)
 			case "extensionsManage":
 				a.Settings.OpenSection(w, "extensions")
 			default:
@@ -237,6 +239,10 @@ func extensionsSettingsPart(a *App, m *extensions.Manager) settings.Part {
 			case "extensionOpenStore":
 				// The store is a website, which the settings page opens as it opens any.
 				a.Tabs.OpenBeside(tab, links.WebStore)
+			case "extensionOptions":
+				if e, _ := m.Get(c.ID); e.OptionsPage != "" {
+					a.Tabs.OpenBeside(tab, e.OptionsPage)
+				}
 			case "extensionLoadUnpacked":
 				m.LoadUnpacked(a.Tabs.WindowOf(tab))
 			case "extensionInstallPackage":

@@ -520,7 +520,7 @@ private fun tile(context: Context, palette: Palette, icon: String, name: String,
 }
 
 /** A hairline across a sheet, in --line. */
-private fun hairline(context: Context, palette: Palette) = View(context).apply {
+fun hairline(context: Context, palette: Palette) = View(context).apply {
     setBackgroundColor(palette.line)
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
 }

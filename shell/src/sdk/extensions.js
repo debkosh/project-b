@@ -22,6 +22,11 @@ export function manageExtensions() {
   send({ t: 'extensionsManage' });
 }
 
+// getExtensions opens the store beside the tab shown.
+export function getExtensions() {
+  send({ t: 'extensionOpenStore' });
+}
+
 // answerExtensionPrompt answers prompt, the question the shell shows: yes or no.
 export function answerExtensionPrompt(prompt, on) {
   send({ t: 'extensionAnswerPrompt', question: prompt.number, on });

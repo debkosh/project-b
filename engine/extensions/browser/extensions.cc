@@ -1026,6 +1026,11 @@ content::WebContents* Extensions::popup_contents() const {
   return popup_ ? popup_->host_contents() : nullptr;
 }
 
+std::string Extensions::IconOf(const std::string& id) const {
+  auto it = icons_.find(id);
+  return it == icons_.end() ? std::string() : it->second.icon;
+}
+
 void Extensions::ChoosePath(int64_t window, int kind) {
   ShowPathChooser(Engine::Get()->window(window)->window->native_window(),
                   static_cast<PathKind>(kind), base::FilePath(),

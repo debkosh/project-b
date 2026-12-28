@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
-import { send } from '@/apps/settings/state.js';
+import { send, state } from '@/apps/settings/state.js';
+import Row from '@/apps/settings/Row.vue';
+import { phone } from '@/phone.js';
 import { offFor, onFor } from '@/sdk/extensions.js';
 import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
@@ -12,7 +14,10 @@ import { details, extensions } from './state.js';
 // The extension manager: what is installed, the ways to add one from this machine, and the
 // way to the store. Go owns all of it; the page shows it and sends the user's changes back. A
 // question, about an install or an update, is the shell's alone, over the window.
-const view = computed(() => extensions.value);
+const view = computed(() => extensions.value || {});
+
+// On a phone extensions are off until turned on here, by their flag, from the next start.
+const flag = computed(() => state.flags.find((f) => f.id === 'extensions'));
 const installed = computed(() => view.value.installed || []);
 const pinned = (id) => (view.value.pinned || []).includes(id);
 
@@ -45,12 +50,15 @@ const menus = {};
 function items(e) {
   return [
     { label: open.value === e.id ? 'Hide details' : 'Details', run: () => (open.value = open.value === e.id ? '' : e.id) },
-    pinned(e.id)
-      ? { label: 'Unpin from toolbar', run: () => send({ t: 'extensionPin', extension: e.id, on: false }) }
-      : { label: 'Pin to toolbar', run: () => send({ t: 'extensionPin', extension: e.id, on: true }) },
+    ...(e.optionsPage && e.enabled ? [{ label: 'Options', run: () => send({ t: 'extensionOptions', extension: e.id }) }] : []),
+    // A phone has no toolbar.
+    !phone &&
+      (pinned(e.id)
+        ? { label: 'Unpin from toolbar', run: () => send({ t: 'extensionPin', extension: e.id, on: false }) }
+        : { label: 'Pin to toolbar', run: () => send({ t: 'extensionPin', extension: e.id, on: true }) }),
     { separator: true },
     { label: 'Remove…', danger: true, run: () => (removing.value = e) },
-  ];
+  ].filter(Boolean);
 }
 
 // One whose update asks for more, or that the store marked, stays off until the question is
@@ -95,10 +103,23 @@ function remove() {
 
 <template>
   <div>
-    <section aria-labelledby="pbx-installed">
+    <section v-if="phone && flag" aria-label="Use extensions">
+      <div class="card">
+        <Row label="Use extensions" hint="Experimental. Add extensions from the Chrome Web Store. They can read and change the pages you visit, as far as you allow each one." for="pbx-use">
+          <template #default="{ named }">
+            <input id="pbx-use" v-bind="named" type="checkbox" role="switch" class="switch" :checked="flag.value === 'on'" :aria-checked="String(flag.value === 'on')" @change="send({ t: 'setFlag', id: 'extensions', text: $event.target.checked ? 'on' : '' })" />
+          </template>
+        </Row>
+        <Row v-if="flag.pending" :label="`Relaunch to turn extensions ${flag.value === 'on' ? 'on' : 'off'}. Your tabs come back.`">
+          <button type="button" class="text-button" @click="send({ t: 'relaunch' })">Relaunch</button>
+        </Row>
+      </div>
+    </section>
+
+    <section v-if="extensions" aria-labelledby="pbx-installed">
       <div class="pbx-heading">
         <h2 id="pbx-installed">Installed</h2>
-        <span class="pbx-adds">
+        <span v-if="!phone" class="pbx-adds">
           <button id="pbx-load-unpacked" type="button" class="text-button" @click="send({ t: 'extensionLoadUnpacked' })">Load unpacked…</button>
           <button type="button" class="text-button" @click="send({ t: 'extensionInstallPackage' })">Install package…</button>
         </span>
@@ -195,15 +216,17 @@ function remove() {
               </dd>
             </template>
             <dt v-else class="pbx-alone">No special access</dt>
-            <dt>Toolbar button</dt>
-            <dd>{{ e.hasAction ? 'Yes' : 'No' }}</dd>
+            <template v-if="!phone">
+              <dt>Toolbar button</dt>
+              <dd>{{ e.hasAction ? 'Yes' : 'No' }}</dd>
+            </template>
           </dl>
         </template>
       </div>
     </section>
 
     <!-- The store is a website: an extension is installed from its own page. -->
-    <section aria-labelledby="pbx-store">
+    <section v-if="extensions" aria-labelledby="pbx-store">
       <h2 id="pbx-store">Store</h2>
       <div class="card">
         <div class="row">

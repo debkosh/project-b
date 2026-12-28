@@ -74,6 +74,7 @@ class BrowserWindow : public content::CompositorClient,
   // The activity went: its compositor goes with its surface, and Java hears nothing more.
   // The layers, the shell and the pages stay, for the next activity.
   void Detach(JNIEnv* env) {
+    ClosePopup();
     compositor_.reset();
     java_.Reset();
     surface_format_ = 0;
@@ -457,13 +458,27 @@ void Window::RemovePageContents(content::WebContents* contents) {
 }
 
 #if BUILDFLAG(PB_EXTENSIONS)
-void Window::SetPopupContents(content::WebContents* contents) {
+void Window::SetPopupContents(content::WebContents* contents,
+                              const std::string& id,
+                              const std::string& name,
+                              const std::string& icon) {
   if (!g_browser_window->attached()) {
     return;
   }
-  Java_BrowserWindow_showPopup(AttachCurrentThread(), g_browser_window->java(),
-                               contents->GetJavaWebContents());
+  JNIEnv* env = AttachCurrentThread();
+  Java_BrowserWindow_showPopup(env, g_browser_window->java(),
+                               contents->GetJavaWebContents(),
+                               base::android::ConvertUTF8ToJavaString(env, id),
+                               base::android::ConvertUTF8ToJavaString(env, name),
+                               base::android::ConvertUTF8ToJavaString(env, icon));
   g_browser_window->SetPopup(contents);
+}
+
+void Window::SetPopupHeight(int dip) {
+  if (g_browser_window->attached()) {
+    Java_BrowserWindow_setPopupHeight(AttachCurrentThread(),
+                                      g_browser_window->java(), dip);
+  }
 }
 
 void Window::RemovePopupContents(content::WebContents* contents) {

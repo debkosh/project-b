@@ -324,6 +324,7 @@ action("native_shells_kotlin") {
     "java/dev/projectb/browser/Certificate.kt",
     "java/dev/projectb/browser/ComputerSheet.kt",
     "java/dev/projectb/browser/Daily.kt",
+    "java/dev/projectb/browser/ExtensionSheet.kt",
     "java/dev/projectb/browser/Icons.kt",
     "java/dev/projectb/browser/MobileNativeShell.kt",
     "java/dev/projectb/browser/NativeShell.kt",

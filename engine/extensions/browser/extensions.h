@@ -106,6 +106,8 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void ChoosePath(int64_t window, int kind);
   // The open popup's page, or null.
   content::WebContents* popup_contents() const;
+  // An extension's icon as a data: URL, or "" until it has been read.
+  std::string IconOf(const std::string& id) const;
 
   // What //extensions' installer asks the browser for, beside the registry of
   // schemes extensions handle. Each is Chromium's own class, with nothing behind it
