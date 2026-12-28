@@ -54,6 +54,7 @@ PAGE = {
     "/cam": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';navigator.mediaDevices.getUserMedia({video:true}).then(()=>document.title='granted',e=>document.title=e.name)\">ask</button>",
     "/fs": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';document.documentElement.requestFullscreen().then(()=>document.title='full',e=>document.title=e.name)\">full</button>",
     "/look": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';this.requestPointerLock().then(()=>document.title='held',e=>document.title=e.name)\">look</button><script>document.onpointerlockchange=()=>{if(!document.pointerLockElement)document.title='free'}</script>",
+    "/share": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';navigator.mediaDevices.getDisplayMedia({video:true}).then(async s=>{v.srcObject=s;await v.play();document.title='seen '+v.videoWidth+'x'+v.videoHeight+' '+s.getVideoTracks()[0].getSettings().displaySurface},e=>document.title=e.name)\">share</button><video id=v muted></video>",
     "/keys": "<title>Keys</title><body style='height:100vh' onkeydown='event.preventDefault()'>keys",
     "/steal": "<title>Steal</title><input id=i><script>setTimeout(()=>i.focus(),1500)</script>",
     "/download": "<title>Download</title><a id=a style='font-size:40px' href=/dl>file</a>",
@@ -554,6 +555,14 @@ def a54(app):
     app.cmd("key", "escape")
     time.sleep(1)
     return unasked != "held" and held == "held" and title(app) == "free", f"with no press {unasked!r}, after one {held!r}, after Escape {title(app)!r}"
+
+
+def a55(app):
+    go(app, P + "/share")
+    d.page_click(app, "#b")
+    time.sleep(4)
+    got = title(app)
+    return re.fullmatch(r"seen [1-9]\d+x[1-9]\d+ window", got) is not None, f"getDisplayMedia gave {got!r}"
 
 
 def a19(app):
@@ -1107,6 +1116,7 @@ AREAS = [
     (52, "Safe Browsing: nor with Block ads off", a52, (LISTED_HOSTS,)),
     (53, "Safe Browsing: a file of a site the malware test list names isn't saved, and the list says it was stopped", a53, (LISTED_HOSTS, "--remote-debugging-port=0")),
     (54, "mouse look: a page holds the mouse after a press, not before, and Escape frees it", a54, ()),
+    (55, "screen sharing: a page gets the window picked in macOS's own picker", a55, ("--use-fake-native-screen-capture-picker",)),
 ]
 
 

@@ -435,12 +435,14 @@
     "name": "Screen sharing",
     "rank": 2030,
     "what": "Shares your screen, a window or a tab in a video call.",
-    "now": {"all": "A call site can't share your screen yet."},
+    "now": {"mac": "A window or a whole screen, picked in macOS's own picker, on macOS 26.4 and later. No tab, and no sound.", "linux": "A call site can't share your screen yet.", "android": "A phone's browser can't share its screen."},
     "api": "navigator.mediaDevices.getDisplayMedia()",
     "delegate": "WebContentsDelegate::RequestMediaAccessPermission",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "absent"},
-    "why": "On Mac it rejects with NotSupportedError and no picker; off on Android",
-    "needs": ["delegate", "prompt"]
+    "status": {"mac": "partly", "linux": "quiet", "android": "absent"},
+    "why": "On the Mac content opens macOS's picker, with no sound; Linux rejects with NotSupportedError; off on Android",
+    "needs": ["delegate", "prompt"],
+    "owner": "engine/browser/screen_share_mac.cc:screen_share::Pick",
+    "test": ["basics:55"]
   },
   {
     "id": "media-labels",

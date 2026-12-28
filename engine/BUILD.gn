@@ -221,6 +221,8 @@ source_set("browser") {
       "browser/mac_app.mm",
       "browser/location_mac.mm",
       "browser/printing_mac.mm",
+      "browser/screen_share_mac.cc",
+      "browser/screen_share.h",
       "browser/video_window.h",
       "browser/video_window_mac.mm",
       "browser/window_mac.mm",

@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "base/strings/string_util.h"
 #include "base/containers/id_map.h"
+#include "build/build_config.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/media_capture_devices.h"
 #include "content/public/browser/media_stream_request.h"
@@ -26,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/screen_share.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "url/gurl.h"
@@ -448,7 +450,15 @@ void Permissions::RequestMediaAccess(content::WebContents* contents,
   using blink::mojom::MediaStreamType;
   bool audio = request.audio_type == MediaStreamType::DEVICE_AUDIO_CAPTURE;
   bool video = request.video_type == MediaStreamType::DEVICE_VIDEO_CAPTURE;
-  // Only a camera and a microphone, for now: no screen or tab capture.
+#if BUILDFLAG(IS_MAC)
+  // A page's getDisplayMedia, which Blink holds to a press.
+  if (request.video_type == MediaStreamType::DISPLAY_VIDEO_CAPTURE &&
+      screen_share::Available()) {
+    screen_share::Pick(request, std::move(callback));
+    return;
+  }
+#endif
+  // Else only a camera and a microphone: no tab capture.
   bool other = (!audio && request.audio_type != MediaStreamType::NO_SERVICE) ||
                (!video && request.video_type != MediaStreamType::NO_SERVICE);
   content::RenderFrameHost* frame = content::RenderFrameHost::FromID(
