@@ -6,6 +6,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/safe_browsing/buildflags.h"
 #include "components/value_store/quota_enforcer.h"
 #include "components/value_store/value_store_factory.h"
@@ -145,6 +146,15 @@ class WebstoreDelegate : public extensions::WebstorePrivateAPIDelegate {
   void ShowExtensionInstallFrictionDialog(
       content::WebContents* web_contents,
       base::OnceCallback<void(bool)> callback) override {}
+#if BUILDFLAG(IS_ANDROID)
+  // A supervised account's question, which the app has none of.
+  void ShowExtensionInstallAskParentDialog(
+      content::WebContents* web_contents,
+      base::OnceClosure cancel_callback,
+      base::OnceClosure approve_callback) override {
+    std::move(cancel_callback).Run();
+  }
+#endif
   void ReportFrictionAcceptedEvent(content::BrowserContext* context) override {}
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   bool IsSafeBrowsingEnabledAndReady(

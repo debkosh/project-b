@@ -138,7 +138,6 @@ source_set("browser") {
     "//printing",
     "//printing/mojom",
     ":jni_headers",
-    ":location_features",
     ":phone_as_key",
     "//base",
     "//components/cbor",
@@ -185,8 +184,15 @@ source_set("browser") {
     sources += engine_extension_common_sources + engine_extension_browser_sources + [
                  "$engine_dir/browser/choose_path.cc",
                  "$engine_dir/browser/choose_path.h",
+
+                 # chrome.system.storage's drives: Chromium's own for a system it knows
+                 # none on, which its build leaves out for Android.
+                 "//components/storage_monitor/storage_monitor_dummy.cc",
                ]
     deps += engine_extension_common_deps + engine_extension_browser_deps
+  } else {
+    # //extensions links all of //components/permissions, which has this.
+    deps += [ ":location_features" ]
   }
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
