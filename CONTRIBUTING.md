@@ -29,7 +29,8 @@ Node 22 or newer:
     (cd shell && npm install && npm run build)
     (cd core && go run -tags sqlite_fts5 ./cmd/dev -shell ../shell/dist)
 
-Open http://127.0.0.1:8765. The tab stands in for the window: mock pages, with the real shell and
+The first start takes a few minutes, with nothing printed for part of it. Then open
+http://127.0.0.1:8765. The tab stands in for the window: mock pages, with the real shell and
 the real settings over them. After a change in `shell/`, run `npm run build` there and reload;
 after one in `core/`, start the last command again.
 

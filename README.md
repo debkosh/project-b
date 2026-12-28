@@ -137,6 +137,7 @@ The gaps, row by row: [docs/daily-use.md](docs/daily-use.md). Decided and not bu
       (cd shell && npm install && npm run build)
       (cd core && go run -tags sqlite_fts5 ./cmd/dev -shell ../shell/dist)
 
+  The first start takes a few minutes, with nothing printed for part of it.
   Then open http://127.0.0.1:8765: the real shell and settings, over mock pages.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has where things are, which tests to run and how a change gets

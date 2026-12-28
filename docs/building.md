@@ -26,13 +26,15 @@ How they fit, with measurements: [first-app.md](first-app.md).
 
 ## No Chromium needed
 
-The shell and the Go core run on the mock engine in a minute,
+The shell and the Go core run on the mock engine,
 with Go 1.26 or newer and Node:
 
     git clone https://github.com/debkosh/project-b
     cd project-b
     (cd shell && npm install && npm run build)
     (cd core && go run -tags sqlite_fts5 ./cmd/dev -shell ../shell/dist)    # then open http://127.0.0.1:8765
+
+The first start takes a few minutes, with nothing printed for part of it.
 
 The browser tab stands in for the OS window: mock pages, with the real shell and the real
 settings page over them, unchanged.
