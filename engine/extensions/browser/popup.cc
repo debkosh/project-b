@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "build/build_config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -20,7 +21,7 @@ namespace {
 
 // The smallest and largest a popup's page may make it, as in Chrome.
 constexpr gfx::Size kMinSize(25, 25);
-constexpr gfx::Size kMaxSize(800, 600);
+[[maybe_unused]] constexpr gfx::Size kMaxSize(800, 600);
 
 }  // namespace
 
@@ -52,7 +53,11 @@ ExtensionPopup::ExtensionPopup(const extensions::Extension* extension,
 
 ExtensionPopup::~ExtensionPopup() {
   if (shown_ && window()) {
+#if BUILDFLAG(IS_ANDROID)
+    window()->window->RemovePopupContents(host_contents());
+#else
     window()->window->RemovePopupView(host_contents()->GetNativeView());
+#endif
   }
 }
 
@@ -75,8 +80,12 @@ void ExtensionPopup::OnDidStopFirstLoad() {
     return;
   }
   shown_ = true;
+#if BUILDFLAG(IS_ANDROID)
+  window()->window->SetPopupContents(host_contents());
+#else
   window()->window->SetPopupView(host_contents()->GetNativeView(), anchor_,
                                  size_);
+#endif
   host_contents()->Focus();
 }
 
@@ -86,19 +95,24 @@ bool ExtensionPopup::IsBackgroundPage() const {
 
 void ExtensionPopup::RenderFrameCreated(content::RenderFrameHost* frame_host) {
   extensions::ExtensionHost::RenderFrameCreated(frame_host);
-  // The page's own frame, which may be made before the page it is for is shown.
+#if !BUILDFLAG(IS_ANDROID)
+  // The page's own frame, which may be made before the page it is for is shown. On a phone
+  // the window says the popup's size.
   if (!frame_host->GetParentOrOuterDocument()) {
     frame_host->GetView()->EnableAutoResize(kMinSize, kMaxSize);
   }
+#endif
 }
 
 void ExtensionPopup::ResizeDueToAutoResize(content::WebContents* web_contents,
                                            const gfx::Size& new_size) {
+#if !BUILDFLAG(IS_ANDROID)
   size_ = new_size;
   if (shown_ && window()) {
     window()->window->SetPopupView(host_contents()->GetNativeView(), anchor_,
                                    size_);
   }
+#endif
 }
 
 bool ExtensionPopup::HandleKeyboardEvent(
@@ -115,20 +129,26 @@ bool ExtensionPopup::HandleKeyboardEvent(
 // Who has the keyboard now is known once the press that moved it is done, a task later.
 void ExtensionPopup::OnWebContentsLostFocus(
     content::RenderWidgetHost* render_widget_host) {
+#if BUILDFLAG(IS_ANDROID)
+  return;  // A press outside it closes it, which the window hears.
+#else
   if (shown_) {
     content::GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE, base::BindOnce(&ExtensionPopup::CloseUnlessShellHasFocus,
                                   weak_factory_.GetWeakPtr()));
   }
+#endif
 }
 
 // The shell holding the keyboard only until the layout shows a tab (focus_waiting) holds it
 // for that tab: the keyboard went there, as from tabs.create in the popup itself.
 void ExtensionPopup::CloseUnlessShellHasFocus() {
+#if !BUILDFLAG(IS_ANDROID)
   if (!window() || window()->focus_waiting ||
       !window()->shell->contents()->GetRenderWidgetHostView()->HasFocus()) {
     AskToClose();
   }
+#endif
 }
 
 }  // namespace project_b

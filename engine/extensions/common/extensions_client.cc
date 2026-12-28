@@ -19,10 +19,10 @@
 #include "extensions/common/url_pattern_set.h"
 #include "extensions/common/user_scripts_availability.h"
 #include "extensions/common/webstore_override.h"
-#include "project_b/engine/extension_api_features.h"
-#include "project_b/engine/extension_permission_features.h"
+#include "project_b/engine/extensions/extension_api_features.h"
+#include "project_b/engine/extensions/extension_permission_features.h"
 #include "project_b/engine/extensions/common/new_permissions.h"
-#include "project_b/engine/generated_schemas.h"
+#include "project_b/engine/extensions/generated_schemas.h"
 
 namespace project_b {
 

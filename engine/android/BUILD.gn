@@ -3,6 +3,7 @@
 
 import("//build/config/android/config.gni")
 import("//build/config/android/rules.gni")
+import("//extensions/buildflags/buildflags.gni")
 import("//project_b/engine/flags.gni")
 import("//project_b/engine/paks.gni")
 import("//project_b/engine/sources.gni")
@@ -19,8 +20,10 @@ declare_args() {
   project_b_version_code = 1
 }
 
-assert(!project_b_extensions,
-       "Extensions are built for the Mac only: project_b_without = \"extensions\"")
+# Chromium builds //extensions for Android only with enable_desktop_android_extensions, which
+# it turns on for its desktop Android alone (extensions/buildflags/buildflags.gni).
+assert(!project_b_extensions || enable_extensions_core,
+       "Extensions on Android need enable_desktop_android_extensions = true")
 
 manifest = "$target_gen_dir/AndroidManifest.xml"
 library_name = "project_b_content"
@@ -178,12 +181,23 @@ source_set("browser") {
     "//ui/latency",
     "//url",
   ]
+  if (project_b_extensions) {
+    sources += engine_extension_common_sources + engine_extension_browser_sources + [
+                 "$engine_dir/browser/choose_path.cc",
+                 "$engine_dir/browser/choose_path.h",
+               ]
+    deps += engine_extension_common_deps + engine_extension_browser_deps
+  }
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
 repack("pak") {
   sources = project_b_paks
   deps = project_b_pak_deps
+  if (project_b_extensions) {
+    sources += engine_extension_paks
+    deps += engine_extension_pak_deps
+  }
   output = "$root_out_dir/project_b.pak"
 }
 
@@ -237,7 +251,7 @@ action("core") {
     rebase_path("//third_party/android_toolchain/ndk", root_build_dir),
     "$default_min_sdk_version",
     project_b_version,
-  ]
+  ] + project_b_built
 }
 
 # Go's functions as a table for Java to carry across.

@@ -140,7 +140,14 @@ class Window {
   void RemovePageView(gfx::NativeView view);
 #endif
 
-#if BUILDFLAG(PB_EXTENSIONS)
+#if BUILDFLAG(PB_EXTENSIONS) && BUILDFLAG(IS_ANDROID)
+  // A popup's page, at the foot of the window over the shell and the page. A press outside
+  // it closes it, as the back key does.
+  void SetPopupContents(content::WebContents* contents);
+  void RemovePopupContents(content::WebContents* contents);
+  // For Chromium's file chooser.
+  gfx::NativeWindow native_window() const;
+#elif BUILDFLAG(PB_EXTENSIONS)
   // A popup floats over the shell and the page, under an anchor rectangle given in
   // shell coordinates: its right edge on the anchor's, kept inside the window. Presses
   // inside it are its own. Calling SetPopupView again moves or resizes it.

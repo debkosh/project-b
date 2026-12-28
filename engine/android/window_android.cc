@@ -37,6 +37,10 @@
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
 
+#if BUILDFLAG(PB_EXTENSIONS)
+#include "project_b/engine/extensions/browser/extensions.h"
+#endif
+
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "project_b/engine/android/jni_headers/BrowserWindow_jni.h"
 
@@ -93,6 +97,11 @@ class BrowserWindow : public content::CompositorClient,
   // A shell page's layer leaves when the window shows another shell.
   void RemoveShell(content::WebContents* contents) {
     contents->GetNativeView()->GetLayer()->RemoveFromParent();
+  }
+
+  // An extension's popup, over the shell too.
+  void SetPopup(content::WebContents* contents) {
+    root_->AddChild(contents->GetNativeView()->GetLayer());
   }
 
   // Only the shown page's layer is in the tree.
@@ -183,6 +192,9 @@ class BrowserWindow : public content::CompositorClient,
   }
 
   bool BackKey(JNIEnv* env) {
+    if (ClosePopup()) {
+      return true;
+    }
     if (Engine::Get()->window(1)->shell_back) {
       hooks::Args args;
       args.Int(1);
@@ -203,6 +215,9 @@ class BrowserWindow : public content::CompositorClient,
     hooks::Fire(PB_EVENT_SHELL_MESSAGE, args);
     return true;
   }
+
+  // A press outside an extension's popup.
+  void PopupDismissed(JNIEnv* env) { ClosePopup(); }
 
   void Stop(JNIEnv* env) { Go().stop(); }
 
@@ -238,6 +253,17 @@ class BrowserWindow : public content::CompositorClient,
   }
 
  private:
+  // Whether an extension's popup was open, which this closes.
+  bool ClosePopup() {
+#if BUILDFLAG(PB_EXTENSIONS)
+    if (Extensions::Get() && Extensions::Get()->popup_contents()) {
+      Extensions::Get()->ClosePopup();
+      return true;
+    }
+#endif
+    return false;
+  }
+
   // A phone's window fills the screen and never moves, which is what full screen means to the
   // window manager: nothing drags. There are no window buttons and the corners are square.
   void ReportState() {
@@ -429,6 +455,29 @@ void Window::RemovePageContents(content::WebContents* contents) {
   Java_BrowserWindow_removePage(AttachCurrentThread(), g_browser_window->java(),
                                 contents->GetJavaWebContents());
 }
+
+#if BUILDFLAG(PB_EXTENSIONS)
+void Window::SetPopupContents(content::WebContents* contents) {
+  if (!g_browser_window->attached()) {
+    return;
+  }
+  Java_BrowserWindow_showPopup(AttachCurrentThread(), g_browser_window->java(),
+                               contents->GetJavaWebContents());
+  g_browser_window->SetPopup(contents);
+}
+
+void Window::RemovePopupContents(content::WebContents* contents) {
+  g_browser_window->RemoveShell(contents);
+  if (g_browser_window->attached()) {
+    Java_BrowserWindow_removePopup(AttachCurrentThread(), g_browser_window->java());
+  }
+}
+
+// The one window's, for Chromium's file chooser; none is needed before it.
+gfx::NativeWindow Window::native_window() const {
+  return impl_->shown ? impl_->shown->GetTopLevelNativeWindow() : gfx::NativeWindow();
+}
+#endif
 
 // The frame's band is the shell's own edge strips here: with square corners there is no curve
 // for the window to draw over the page.

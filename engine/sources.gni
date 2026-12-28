@@ -16,6 +16,7 @@ engine_common_sources = [
   "$engine_dir/common/content_client.h",
   "$engine_dir/common/crash_reporter.cc",
   "$engine_dir/common/crash_reporter.h",
+  "$engine_dir/common/extensions_on.h",
   "$engine_dir/common/main_delegate.cc",
   "$engine_dir/common/main_delegate.h",
   "$engine_dir/common/print_helper.cc",
@@ -98,11 +99,6 @@ engine_browser_sources = [
   "$engine_dir/browser_main_delegate.h",
 ]
 
-# The desktop's own, beside the shared lists: the Mac and Linux, not the APK.
-engine_desktop_common_sources = [
-  "$engine_dir/common/extensions_on.h",
-]
-
 # The desktop's browser process: devtools, the driver, Go's ABI headers, the folder chooser,
 # passkeys of its own, sites' pushes, and the desktop's main parts and downloads.
 engine_desktop_browser_sources = [
@@ -123,4 +119,114 @@ engine_desktop_browser_sources = [
   "$engine_dir/browser/passkeys.h",
   "$engine_dir/browser/tab_sleep.cc",
   "$engine_dir/browser/tab_sleep.h",
+]
+
+# What a build with extensions adds (project_b_extensions, docs/extensions.md), on every OS
+# that has them. Every process's part first, then the browser's.
+engine_extension_common_sources = [
+  # chrome.extension's own part in a page, which needs nothing else of Chrome's.
+  "//chrome/renderer/extensions/api/extension_hooks_delegate.cc",
+  "//chrome/renderer/extensions/api/extension_hooks_delegate.h",
+  "$engine_dir/extensions/common/extensions_client.cc",
+  "$engine_dir/extensions/common/extensions_client.h",
+  "$engine_dir/extensions/common/new_permissions.cc",
+  "$engine_dir/extensions/common/new_permissions.h",
+  "$engine_dir/extensions/renderer/action_hooks.cc",
+  "$engine_dir/extensions/renderer/action_hooks.h",
+  "$engine_dir/extensions/renderer/api_provider.cc",
+  "$engine_dir/extensions/renderer/api_provider.h",
+  "$engine_dir/extensions/renderer/content_renderer_client.cc",
+  "$engine_dir/extensions/renderer/content_renderer_client.h",
+  "$engine_dir/extensions/renderer/tabs_hooks.cc",
+  "$engine_dir/extensions/renderer/tabs_hooks.h",
+  "$engine_dir/extensions/utility/content_utility_client.cc",
+  "$engine_dir/extensions/utility/content_utility_client.h",
+]
+
+engine_extension_common_deps = [
+  "$engine_dir/extensions:extension_api_features",
+  "$engine_dir/extensions:extension_api_schemas",
+  "$engine_dir/extensions:extension_permission_features",
+  "//components/services/unzip:lib",
+  "//components/services/unzip/public/mojom",
+  "//content/public/renderer",
+  "//content/public/utility",
+  "//extensions/common",
+  "//extensions/common:core_api_provider",
+  "//extensions/renderer",
+  "//mojo/public/cpp/bindings",
+  "//third_party/blink/public:blink",
+  "//ui/gfx/codec",
+]
+
+engine_extension_browser_sources = [
+  "$engine_dir/abi/pb_extensions_abi.h",
+  "$engine_dir/extensions/browser/action_functions.cc",
+  "$engine_dir/extensions/browser/api_client.cc",
+  "$engine_dir/extensions/browser/api_client.h",
+  "$engine_dir/extensions/browser/content_hooks.cc",
+  "$engine_dir/extensions/browser/engine_functions.h",
+  "$engine_dir/extensions/browser/extension_system.cc",
+  "$engine_dir/extensions/browser/extension_system.h",
+  "$engine_dir/extensions/browser/extension_updates.cc",
+  "$engine_dir/extensions/browser/extension_updates.h",
+  "$engine_dir/extensions/browser/extensions.cc",
+  "$engine_dir/extensions/browser/extensions.h",
+  "$engine_dir/extensions/browser/extensions_browser_client.cc",
+  "$engine_dir/extensions/browser/extensions_browser_client.h",
+  "$engine_dir/extensions/browser/go_function.cc",
+  "$engine_dir/extensions/browser/go_function.h",
+  "$engine_dir/extensions/browser/tabs_functions.cc",
+  "$engine_dir/extensions/browser/management_delegate.cc",
+  "$engine_dir/extensions/browser/management_delegate.h",
+  "$engine_dir/extensions/browser/page_dialogs.cc",
+  "$engine_dir/extensions/browser/page_dialogs.h",
+  "$engine_dir/extensions/browser/popup.cc",
+  "$engine_dir/extensions/browser/popup.h",
+  "$engine_dir/extensions/browser/store_package.cc",
+  "$engine_dir/extensions/browser/store_package.h",
+  "$engine_dir/extensions/browser/web_contents_observer.cc",
+  "$engine_dir/extensions/browser/web_contents_observer.h",
+  "$engine_dir/extensions/browser/web_navigation.cc",
+  "$engine_dir/extensions/browser/web_navigation.h",
+]
+
+engine_extension_browser_deps = [
+  "//components/crx_file",
+  "//components/custom_handlers",
+  "//components/download/public/common:public",
+  "//components/enterprise/browser/promotion:prefs",
+  "//components/image_fetcher/core",
+  "//components/javascript_dialogs",
+  "//components/keyed_service/content",
+  "//components/language/core/browser",
+  "//components/pref_registry",
+  "//components/prefs",
+  "//components/storage_monitor",
+  "//components/update_client",
+  "//components/user_prefs",
+  "//components/value_store",
+  "//extensions/browser",
+  "//extensions/browser/api/storage",
+  "//extensions/browser/api/storage:settings_namespace",
+  "//extensions/browser:crx_installer",
+  "//extensions/browser:webstore_installer",
+  "//services/data_decoder/public/cpp",
+  "//services/network/public/cpp",
+  "//extensions/common",
+  "//extensions/common/api",
+  "//extensions/common:mojom",
+]
+
+engine_extension_paks = [
+  "$root_gen_dir/extensions/extensions_browser_resources_100_percent.pak",
+  "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
+  "$root_gen_dir/extensions/extensions_renderer_resources.pak",
+  "$root_gen_dir/extensions/extensions_resources.pak",
+  "$root_gen_dir/extensions/strings/extensions_strings_en-US.pak",
+]
+
+engine_extension_pak_deps = [
+  "//extensions:extensions_resources",
+  "//extensions/strings",
 ]

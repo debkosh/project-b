@@ -13,10 +13,6 @@ import("//project_b/engine/sources.gni")
 import("//testing/test.gni")
 import("//third_party/inspector_protocol/inspector_protocol.gni")
 import("//tools/grit/repack.gni")
-if (project_b_extensions) {
-  import("//tools/json_schema_compiler/json_features.gni")
-  import("//tools/json_schema_compiler/json_schema_api.gni")
-}
 
 assert(is_mac || is_linux, "The desktop app is the Mac's and Linux's")
 
@@ -149,7 +145,7 @@ if (is_mac) {
 
 # What every process needs from the adapter.
 source_set("common") {
-  sources = engine_common_sources + engine_desktop_common_sources
+  sources = engine_common_sources
   deps = [
     "//base",
     "//components/crash/core/app",
@@ -177,117 +173,8 @@ source_set("common") {
   # which APIs exist, a renderer runs //extensions' bindings and content scripts, and a
   # utility process unzips packages.
   if (project_b_extensions) {
-    sources += [
-      # chrome.extension's own part in a page, which needs nothing else of Chrome's.
-      "//chrome/renderer/extensions/api/extension_hooks_delegate.cc",
-      "//chrome/renderer/extensions/api/extension_hooks_delegate.h",
-      "extensions/common/extensions_client.cc",
-      "extensions/common/extensions_client.h",
-      "extensions/common/new_permissions.cc",
-      "extensions/common/new_permissions.h",
-      "extensions/renderer/action_hooks.cc",
-      "extensions/renderer/action_hooks.h",
-      "extensions/renderer/api_provider.cc",
-      "extensions/renderer/api_provider.h",
-      "extensions/renderer/content_renderer_client.cc",
-      "extensions/renderer/content_renderer_client.h",
-      "extensions/renderer/tabs_hooks.cc",
-      "extensions/renderer/tabs_hooks.h",
-      "extensions/utility/content_utility_client.cc",
-      "extensions/utility/content_utility_client.h",
-    ]
-    deps += [
-      ":extension_api_features",
-      ":extension_api_schemas",
-      ":extension_permission_features",
-      "//components/services/unzip:lib",
-      "//components/services/unzip/public/mojom",
-      "//content/public/renderer",
-      "//content/public/utility",
-      "//extensions/common",
-      "//extensions/common:core_api_provider",
-      "//extensions/renderer",
-      "//mojo/public/cpp/bindings",
-      "//third_party/blink/public:blink",
-      "//ui/gfx/codec",
-    ]
-  }
-}
-
-if (project_b_extensions) {
-  # The browser's own extension APIs, which Go answers: the one list of them
-  # (docs/extensions.md, "Adding an API"). Their schemas are Chrome's files, used where
-  # they are; where each API appears is ours to say, in api_features.json. The engine
-  # registers each function of these from go_apis.inc.
-  project_b_go_apis = [
-    "action",
-    "commands",
-    "contextMenus",
-    "downloads",
-    "extension",
-    "notifications",
-    "tabs",
-    "webNavigation",
-    "windows",
-  ]
-
-  # Those of them whose schema's file has another name.
-  project_b_go_api_files = [
-    [
-      "contextMenus",
-      "context_menus",
-    ],
-    [
-      "webNavigation",
-      "web_navigation",
-    ],
-  ]
-
-  # Those of them whose schema Chrome writes as WebIDL, not JSON.
-  project_b_go_webidl_apis = [
-    "downloads",
-    "notifications",
-  ]
-  _go_apis_inc = []
-  foreach(api, project_b_go_apis) {
-    _go_apis_inc += [ "\"$api\"," ]
-  }
-  write_file("$target_gen_dir/extensions/go_apis.inc", _go_apis_inc)
-
-  generated_json_strings("extension_api_schemas") {
-    sources = []
-    foreach(api, project_b_go_apis) {
-      _file = api
-      foreach(named, project_b_go_api_files) {
-        if (named[0] == api) {
-          _file = named[1]
-        }
-      }
-      if (filter_include([ api ], project_b_go_webidl_apis) != []) {
-        sources += [ "//chrome/common/extensions/api/$_file.webidl" ]
-      } else {
-        sources += [ "//chrome/common/extensions/api/$_file.json" ]
-      }
-    }
-
-    # The compiler writes beside the schemas' folder as seen from root, and this puts
-    # that in our own generated folder.
-    root = "//chrome/common/extensions/api"
-    target_prefix = rebase_path(target_gen_dir, root_gen_dir)
-    bundle_name = "ProjectB"
-    root_namespace = "project_b::api::%(namespace)s"
-  }
-
-  json_features("extension_api_features") {
-    feature_type = "APIFeature"
-    method_name = "GetProjectBAPIFeatures"
-    sources = [ "extensions/common/api_features.json" ]
-  }
-
-  json_features("extension_permission_features") {
-    feature_type = "PermissionFeature"
-    method_name = "GetProjectBPermissionFeatures"
-    sources = [ "extensions/common/permission_features.json" ]
+    sources += engine_extension_common_sources
+    deps += engine_extension_common_deps
   }
 }
 
@@ -439,63 +326,8 @@ source_set("browser") {
 
   # The extension runtime: Chromium's //extensions, and our embedder for it.
   if (project_b_extensions) {
-    sources += [
-      "abi/pb_extensions_abi.h",
-      "extensions/browser/action_functions.cc",
-      "extensions/browser/api_client.cc",
-      "extensions/browser/api_client.h",
-      "extensions/browser/content_hooks.cc",
-      "extensions/browser/engine_functions.h",
-      "extensions/browser/extension_system.cc",
-      "extensions/browser/extension_system.h",
-      "extensions/browser/extension_updates.cc",
-      "extensions/browser/extension_updates.h",
-      "extensions/browser/extensions.cc",
-      "extensions/browser/extensions.h",
-      "extensions/browser/extensions_browser_client.cc",
-      "extensions/browser/extensions_browser_client.h",
-      "extensions/browser/go_function.cc",
-      "extensions/browser/go_function.h",
-      "extensions/browser/tabs_functions.cc",
-      "extensions/browser/management_delegate.cc",
-      "extensions/browser/management_delegate.h",
-      "extensions/browser/page_dialogs.cc",
-      "extensions/browser/page_dialogs.h",
-      "extensions/browser/popup.cc",
-      "extensions/browser/popup.h",
-      "extensions/browser/store_package.cc",
-      "extensions/browser/store_package.h",
-      "extensions/browser/web_contents_observer.cc",
-      "extensions/browser/web_contents_observer.h",
-      "extensions/browser/web_navigation.cc",
-      "extensions/browser/web_navigation.h",
-    ]
-    deps += [
-      "//components/crx_file",
-      "//components/custom_handlers",
-      "//components/download/public/common:public",
-      "//components/enterprise/browser/promotion:prefs",
-      "//components/image_fetcher/core",
-      "//components/javascript_dialogs",
-      "//components/keyed_service/content",
-      "//components/language/core/browser",
-      "//components/pref_registry",
-      "//components/prefs",
-      "//components/storage_monitor",
-      "//components/update_client",
-      "//components/user_prefs",
-      "//components/value_store",
-      "//extensions/browser",
-      "//extensions/browser/api/storage",
-      "//extensions/browser/api/storage:settings_namespace",
-      "//extensions/browser:crx_installer",
-      "//extensions/browser:webstore_installer",
-      "//services/data_decoder/public/cpp",
-      "//services/network/public/cpp",
-      "//extensions/common",
-      "//extensions/common/api",
-      "//extensions/common:mojom",
-    ]
+    sources += engine_extension_browser_sources
+    deps += engine_extension_browser_deps
     if (is_mac) {
       frameworks += [ "UniformTypeIdentifiers.framework" ]
     }
@@ -507,17 +339,8 @@ repack("pak") {
   sources = project_b_paks
   deps = project_b_pak_deps
   if (project_b_extensions) {
-    sources += [
-      "$root_gen_dir/extensions/extensions_browser_resources_100_percent.pak",
-      "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
-      "$root_gen_dir/extensions/extensions_renderer_resources.pak",
-      "$root_gen_dir/extensions/extensions_resources.pak",
-      "$root_gen_dir/extensions/strings/extensions_strings_en-US.pak",
-    ]
-    deps += [
-      "//extensions:extensions_resources",
-      "//extensions/strings",
-    ]
+    sources += engine_extension_paks
+    deps += engine_extension_pak_deps
   }
   output = "$root_out_dir/project_b.pak"
 }

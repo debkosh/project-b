@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.ActionMode;
+import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -98,6 +99,8 @@ final class BrowserWindow extends FrameLayout {
     private int footColor = -1;
     private boolean hasFrame;
     private FrameLayout.LayoutParams pageParams = matchParent();
+    // Over everything while an extension's popup is open.
+    private FrameLayout popupHolder;
     // Five numbers a region, x, y, w, h and what a press there does, in order: the first that
     // holds a point decides. None holds it: the page.
     private double[] regions = new double[0];
@@ -476,6 +479,26 @@ final class BrowserWindow extends FrameLayout {
         shellView = null;
         shellContents = null;
         nativeShell = null;
+    }
+
+    /** An extension's popup: its page over the foot of the window. A press above it closes it. */
+    @CalledByNative
+    private void showPopup(WebContents contents) {
+        removePopup();
+        popupHolder = new FrameLayout(getContext());
+        popupHolder.setOnClickListener(v -> BrowserWindowJni.get().popupDismissed(nativeWindow));
+        FrameLayout.LayoutParams foot =
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, getHeight() * 6 / 10, Gravity.BOTTOM);
+        attach(contents, popupHolder, foot);
+        addView(popupHolder, matchParent());
+        contents.updateWebContentsVisibility(Visibility.VISIBLE);
+    }
+
+    @CalledByNative
+    private void removePopup() {
+        if (popupHolder != null) removeView(popupHolder);
+        popupHolder = null;
     }
 
     /** A new tab's view, hidden until showPage. The engine tells its page it's hidden. */
@@ -897,6 +920,8 @@ final class BrowserWindow extends FrameLayout {
         long attach(BrowserWindow self, WindowAndroid windowAndroid, float fontScale);
 
         void detach(long nativeBrowserWindow);
+
+        void popupDismissed(long nativeBrowserWindow);
 
         void surfaceCreated(long nativeBrowserWindow);
 

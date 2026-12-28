@@ -18,6 +18,12 @@
 #include "project_b/engine/browser/shell_page.h"
 #include "project_b/engine/browser/timeline.h"
 #include "project_b/engine/browser/window.h"
+#include "project_b/engine/buildflags/buildflags.h"
+#include "project_b/engine/common/extensions_on.h"
+
+#if BUILDFLAG(PB_EXTENSIONS)
+#include "project_b/engine/extensions/browser/extensions.h"
+#endif
 
 namespace project_b {
 
@@ -78,15 +84,22 @@ void BrowserMainParts::StartApp(const std::string& blocked_hosts,
   // finds it there.
   engine_ = std::make_unique<Engine>(
       browser_context_.get(),
-      base::BindRepeating(
-          [](content::BrowserContext* context, const base::FilePath& dir) {
-            return context;
-          },
-          browser_context_.get()),
+      base::BindRepeating(&BrowserMainParts::OpenProfile, base::Unretained(this)),
       base::DoNothing());
   // Go claimed the profile before content started (BrowserActivity, GoCore.init).
   Go().start(Engine::Calls(), blocked_hosts.c_str(), skip_welcome);
   child_processes_ = std::make_unique<ChildProcesses>();
+}
+
+content::BrowserContext* BrowserMainParts::OpenProfile(
+    const base::FilePath& dir) {
+#if BUILDFLAG(PB_EXTENSIONS)
+  // As on the desktop: ready when the profile's managers start in Go.
+  if (ExtensionsOn()) {
+    extensions_ = std::make_unique<Extensions>(browser_context_.get());
+  }
+#endif
+  return browser_context_.get();
 }
 
 void BrowserMainParts::WillRunMainMessageLoop(

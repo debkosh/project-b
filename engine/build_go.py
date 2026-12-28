@@ -8,7 +8,7 @@ the target's sysroot (the NDK's for Android, as Chromium's copy of it has no com
 
 The Mac's own arguments are its deployment target, then the build flags built in, each a Go
 build tag. Linux's are clang and the sysroot, then the build flags. Android's are clang, the
-NDK, the minimum SDK and the app's version."""
+NDK, the minimum SDK, the app's version, then the build flags."""
 
 import hashlib
 import json
@@ -378,7 +378,7 @@ def main():
         mode = "c-shared"
         ldflags += " -extldflags '-fuse-ld=lld -Wl,-soname,libcore.so'"
     else:
-        clang, ndk, min_sdk, version = rest
+        clang, ndk, min_sdk, version, built_in = *rest[:4], rest[4:]
         # The phone's part of shell/dist, which tools/build.sh android built: the APK
         # carries no folder of them.
         built = os.path.join(repo, "shell", "dist")
@@ -420,7 +420,7 @@ def main():
         # for libpbtranslate. libcore.so needs neither, as Go names its own frames.
         keep_unstripped(os.path.join(pbblock, "libpbtranslate.so"),
                         os.path.dirname(os.path.join(build_dir, out)), clang)
-        tags = ["sqlite_fts5"]
+        tags = ["sqlite_fts5"] + built_in
         mode = "c-shared"
         # Phones with 16 KB memory pages refuse libraries aligned for 4 KB. The soname is how
         # the library that links this one finds it at runtime: without it, it would record the

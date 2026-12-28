@@ -1,0 +1,83 @@
+# The extension APIs' schemas and features, for the desktop's build and Android's alike. The
+# runtime's sources are in engine/sources.gni.
+
+import("//project_b/engine/flags.gni")
+import("//tools/json_schema_compiler/json_features.gni")
+import("//tools/json_schema_compiler/json_schema_api.gni")
+
+assert(project_b_extensions)
+
+# The browser's own extension APIs, which Go answers: the one list of them
+# (docs/extensions.md, "Adding an API"). Their schemas are Chrome's files, used where
+# they are; where each API appears is ours to say, in api_features.json. The engine
+# registers each function of these from go_apis.inc.
+project_b_go_apis = [
+  "action",
+  "commands",
+  "contextMenus",
+  "downloads",
+  "extension",
+  "notifications",
+  "tabs",
+  "webNavigation",
+  "windows",
+]
+
+# Those of them whose schema's file has another name.
+project_b_go_api_files = [
+  [
+    "contextMenus",
+    "context_menus",
+  ],
+  [
+    "webNavigation",
+    "web_navigation",
+  ],
+]
+
+# Those of them whose schema Chrome writes as WebIDL, not JSON.
+project_b_go_webidl_apis = [
+  "downloads",
+  "notifications",
+]
+_go_apis_inc = []
+foreach(api, project_b_go_apis) {
+  _go_apis_inc += [ "\"$api\"," ]
+}
+write_file("$target_gen_dir/go_apis.inc", _go_apis_inc)
+
+generated_json_strings("extension_api_schemas") {
+  sources = []
+  foreach(api, project_b_go_apis) {
+    _file = api
+    foreach(named, project_b_go_api_files) {
+      if (named[0] == api) {
+        _file = named[1]
+      }
+    }
+    if (filter_include([ api ], project_b_go_webidl_apis) != []) {
+      sources += [ "//chrome/common/extensions/api/$_file.webidl" ]
+    } else {
+      sources += [ "//chrome/common/extensions/api/$_file.json" ]
+    }
+  }
+
+  # The compiler writes beside the schemas' folder as seen from root, and this puts
+  # that in our own generated folder.
+  root = "//chrome/common/extensions/api"
+  target_prefix = rebase_path(target_gen_dir, root_gen_dir)
+  bundle_name = "ProjectB"
+  root_namespace = "project_b::api::%(namespace)s"
+}
+
+json_features("extension_api_features") {
+  feature_type = "APIFeature"
+  method_name = "GetProjectBAPIFeatures"
+  sources = [ "common/api_features.json" ]
+}
+
+json_features("extension_permission_features") {
+  feature_type = "PermissionFeature"
+  method_name = "GetProjectBPermissionFeatures"
+  sources = [ "common/permission_features.json" ]
+}
