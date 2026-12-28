@@ -160,7 +160,7 @@ The seams:
 - **Fix:** Android adds the flags' switches before content starts, as the Mac does
   (`core/cmd/lib/switches_android.go`).
 - **Why it was missed:** no flag built into Android had mattered to content before.
-- **Guard:** none that runs yet: a driver part that turns extensions on is to come.
+- **Guard:** drive_android's `extensions_on_the_phone`: turned on in Settings, they are there.
 
 ## Every extension with a page was an invalid manifest, on Android, 2026-12-28
 
@@ -172,7 +172,7 @@ The seams:
 - **Fix:** content makes it from its own hook, `MainDelegate::CreateContentClient`, on every
   platform.
 - **Why it was missed:** the Mac asks for the schemes after the start, so the order never showed.
-- **Guard:** none that runs yet: the same driver part installs an extension that has a page.
+- **Guard:** the same part adds one from the store and opens its popup.
 
 ## The phone's bar came and went without end at a page's end, 2026-12-28
 

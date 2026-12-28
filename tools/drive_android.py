@@ -4908,6 +4908,72 @@ def page_permissions():
         clear_data()
 
 
+def on_screen(name):
+    """The first node on screen, whichever part it is in, with name for its label or its text."""
+    out = screen_xml()
+    if "</hierarchy>" not in out:
+        return None
+    root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
+    return next((n for n in root.iter("node") if name in (n.get("text"), n.get("content-desc"))), None)
+
+
+def extensions_on_the_phone():
+    """Extensions on a phone (docs/extensions.md, "On a phone"): off until turned on in
+    Settings; one added from the Chrome Web Store itself, with its own button; its popup in
+    the window's sheet, in both Mobile shells, which the back key closes; and its package not
+    left in the phone's Downloads. It needs the network."""
+    store = "https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh"
+
+    def tap_on(name, timeout=30):
+        node = until(lambda: on_screen(name), timeout)
+        if node is None:
+            raise TimeoutError("never on screen: " + name)
+        tap(middle(node))
+
+    profile_file("flags.json", {})
+    try:
+        use_shell("mwshell")
+        launch()
+        menu("Settings")
+        see("settings", text=SETTINGS_LIST)
+        settings_section("Extensions", "Use extensions")
+        tap(middle(see_named("settings", "Use extensions")))
+        before = adb("shell", "pidof", PACKAGE).strip()
+        tap(middle(see_named("settings", "Relaunch")))
+        until(lambda: (lambda p: p if p and p != before else None)(adb("shell", "pidof", PACKAGE).strip()), 30)
+        see("shell", timeout=60, label="Menu")
+        menu("Extensions")
+        check("turned on in Settings, extensions are there after its Relaunch", until(lambda: named("shell", "Get extensions")) is not None)
+        key(4)
+        view_link(store)
+        tap_on("Add to ChromeAdd to Project B", 60)
+        tap_on("Add extension")
+        until(lambda: on_screen("Add extension") is None)
+        menu("Extensions")
+        see_named("shell", "Dark Reader", 60)
+        key(4)
+        # Chromium writes what is installed to the disk within ten seconds; the next start reads it.
+        time.sleep(11)
+        for shell in ("mwshell", "mkshell"):
+            use_shell(shell)
+            launch()
+            go(BASE + "/a")
+            asked("/a")
+            menu("Extensions")
+            tap_on("Dark Reader", 60)
+            head = until(lambda: named("shell", "Get extensions") is None and on_screen("Settings for Dark Reader"), 20)
+            check(shell + ": an extension added from the store opens its popup in a sheet", head is not None and until(lambda: on_screen("See all options"), 15) is not None)
+            shot("44-extension-" + shell)
+            key(4)
+            check(shell + ": which the back key closes", until(lambda: on_screen("Settings for Dark Reader") is None) is not None)
+        left = [f for f in adb("shell", "ls", "/sdcard/Download/").split() if f.endswith(".crx")]
+        check("its package isn't left in the phone's Downloads", not left, left)
+    finally:
+        adb("shell", "am", "force-stop", PACKAGE)
+        profile_file("flags.json", {})
+        use_shell("")
+
+
 def relaunch_on_the_phone():
     """Settings' Relaunch starts the app again on a phone, as Chrome restarts, through the
     activity (ProcessPhoenix): a flag's change is applied in a new process, in front, with no
@@ -10560,7 +10626,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

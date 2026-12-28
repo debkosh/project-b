@@ -439,6 +439,11 @@ The same engine code, Go and Settings page as the desktop's. What differs:
 - **The package** of one being added stays out of Downloads, on every platform
   (`Downloads::OnDownloadCreated`): as a file of the person's it was copied to the phone's
   shared Downloads and left there.
+- **One window:** an extension that opens one of its own, as Bitwarden's Pop out does, gets
+  none, and nothing happens.
+- **Not there yet:** an extension's items in a long press's sheet; keys for its commands; and
+  the word right after adding one that doesn't fully work, or that the store took down, which
+  only its row in Settings says.
 - **Chromium** builds `//extensions` for Android with `enable_desktop_android_extensions`, none
   of its files changed; our build script sets one of its own flags for `//extensions/common`
   alone ([chromium-upgrade.md](chromium-upgrade.md), "Our patches").
