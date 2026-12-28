@@ -10,7 +10,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
 | Action | Offered in | Real app | Tests |
 |---|---|---|---|
-| `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `copy-address.cjs`, `arshell.cjs`, `drive_first_app.py` |
+| `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `copy-address.cjs`, `arshell.cjs`, `typed-actions.cjs`, `drive_first_app.py` |
 | `app.about` About Project B | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go`, `menu-bar.cjs` and 1 more |
 | `app.checkUpdate` Check for Updates… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `imports.cjs` |
 | `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `memory_test.go`, `extension-marked.cjs` and 12 more |
@@ -18,7 +18,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `app.hideOthers` Hide Others | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit hides the other apps |
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
-| `app.quit` Quit Project B | menu bar | **no** | `leaving_test.go`, `menu_test.go`, `barmenu_test.go`, `commands_test.go` and 3 more |
+| `app.quit` Quit Project B | menu bar | **no** | `leaving_test.go`, `menu_test.go`, `barmenu_test.go`, `commands_test.go` and 4 more |
 | `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `devtools_window_test.go`, `menu_test.go` and 32 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
@@ -42,7 +42,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `bookmarks.toggle` Bookmark This Page… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `pages_test.go`, `big-profile.cjs`, `pages-narrow.cjs`, `pages.cjs` |
 | `dev.tools` Developer Tools | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `devtools_window_test.go`, `drive_first_app.py` |
 | `dev.viewSource` View Source | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `app_test.go`, `drive_first_app.py` |
-| `downloads.show` Downloads | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, page:welcome, mkshell | yes | `download_folder_settings_test.go`, `menu_test.go`, `pages_test.go`, `welcome_test.go` and 15 more |
+| `downloads.show` Downloads | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, page:welcome, mkshell | yes | `download_folder_settings_test.go`, `menu_test.go`, `pages_test.go`, `welcome_test.go` and 16 more |
 | `edit.copy` Copy | menu bar, keys (arshell, chrome, firefox, project-b), mnshell, ui | yes | `contextmenu_test.go`, `extension_menus_test.go`, `menu_test.go`, `barmenu_test.go` and 5 more |
 | `edit.cut` Cut | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `contextmenu_test.go`, `pbshell.cjs` |
 | `edit.delete` Delete | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `download-details.cjs`, `pages.cjs`, `passkey-settings.cjs`, `password-settings.cjs` and 5 more |
@@ -69,7 +69,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `app_test.go`, `commands_test.go`, `shellmenu_test.go`, `settings.cjs` and 8 more |
 | `tab.copyAddress` Copy Address | menu bar, keys (arshell, chrome, firefox, project-b), arshell | yes | `contextmenu_test.go`, `copy-address.cjs`, `arshell.cjs`, `check_clipboard.py` and 1 more |
 | `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 3 more |
-| `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell, ui | yes | `app_test.go`, `video_test.go`, `drive_first_app.py` |
+| `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell, ui | yes | `app_test.go`, `video_test.go`, `suggest_test.go`, `drive_first_app.py` |
 | `tab.mute` Mute Tab | menu bar, arshell, pbshell | yes | `video_test.go`, `pbshell-strip-pins.cjs`, `drive_android.py` |
 | `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 23 more |
 | `tab.next` Select Next Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `menu_test.go`, `arshell.cjs`, `drive_first_app.py` |
@@ -77,8 +77,8 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tab.previous` Select Previous Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `pbshell-tabs.cjs`, `drive_first_app.py` |
 | `tab.recentNext` Select Recent Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `tab.recentPrevious` Select Recent Tab Backward | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
-| `tab.rename` Rename Tab… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | **no** | `dialogs_test.go`, `rename-tab.cjs` |
-| `tab.reopenClosed` Reopen Closed Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `session_test.go`, `space-drop.cjs`, `drive_first_app.py` |
+| `tab.rename` Rename Tab… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | **no** | `dialogs_test.go`, `suggest_test.go`, `rename-tab.cjs` |
+| `tab.reopenClosed` Reopen Closed Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `leaving_test.go`, `session_test.go`, `space-drop.cjs`, `drive_first_app.py` |
 | `tab.select1` Tab 1 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `commands_test.go`, `shell-contract.cjs`, `fxshell.cjs`, `mnshell.cjs` and 2 more |
 | `tab.select2` Tab 2 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `mwshell.cjs`, `drive_first_app.py` |
 | `tab.select3` Tab 3 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
@@ -140,7 +140,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `chooseBackground` | page:settings | **no** | `background_test.go` |
 | `chooseDownloadFolder` | page:settings | **no** | `download_folder_settings_test.go` |
 | `chooseFolder` | ui | **no** | `imports_test.go` |
-| `chooseSuggestion` | mkshell, ui | **no** | `app_test.go`, `suggest_test.go` |
+| `chooseSuggestion` | mkshell, ui | **no** | `app_test.go`, `leaving_test.go`, `suggest_test.go` |
 | `clear` | page:history | **no** | `pages_test.go` |
 | `clearAllSiteData` | page:settings | **no** | `site_data_settings_test.go` |
 | `clearData` | page:settings | **no** | `clear_data_settings_test.go`, `https_first_test.go` |
@@ -150,7 +150,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
 | `closeCloses` | arshell | **no** | `app_test.go` |
 | `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go`, `leaving_test.go` |
-| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, page:tasks, pbshell, tmshell, ui | yes | `app_test.go`, `dialogs_test.go`, `fullscreen_test.go`, `onewindow_test.go` and 12 more |
+| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, page:tasks, pbshell, tmshell, ui | yes | `app_test.go`, `dialogs_test.go`, `fullscreen_test.go`, `leaving_test.go` and 13 more |
 | `closeTabs` | pbshell | **no** | `leaving_test.go`, `shell-contract.cjs` |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |
 | `contextMenuClose` | mkshell | **no** | `contextmenu_test.go` |
@@ -199,7 +199,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveTab` | pbshell, tmshell, ui | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `muteTab` | mkshell | **no** | `video_test.go`, `arshell-splits.cjs`, `sound-mark.cjs` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 45 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 46 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
 | `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `dialogs_test.go`, `extensions_test.go`, `focus_test.go` and 47 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
@@ -296,7 +296,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `sparkSetOn` | page:settings | **no** | `sparks_messages_test.go` |
 | `sparkSource` | page:settings | **no** | `sparks_messages_test.go` |
 | `sparkUpdate` | page:settings | **no** | `sparks_messages_test.go` |
-| `suggest` | fxshell, mkshell, mnshell, mwshell, tmshell | **no** | `app_test.go`, `session_test.go`, `suggest_test.go` |
+| `suggest` | mkshell, mwshell | **no** | `app_test.go`, `leaving_test.go`, `session_test.go`, `suggest_test.go` |
 | `syncBackupDrop` | page:settings | **no** | `sync.cjs` |
 | `syncCancel` | page:settings | **no** | `sync.cjs` |
 | `syncDetails` | page:settings | **no** | `sync_settings_test.go`, `sync.cjs` |

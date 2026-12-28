@@ -448,7 +448,7 @@ const H = 915;
   await page.keyboard.type('e');
   check('a letter asks Go for five rows of every kind the field draws', await until(async () => {
     const m = await lastSuggest();
-    return m?.text === 'e' && m.rows === 5 && JSON.stringify(m.kinds) === JSON.stringify(['address', 'search', 'tab', 'history', 'bookmark']);
+    return m?.text === 'e' && m.rows === 5 && JSON.stringify(m.kinds) === JSON.stringify(['address', 'search', 'tab', 'history', 'action', 'bookmark']);
   }), JSON.stringify(await lastSuggest()));
   check('and lists Go\'s answer, five rows at most, no headings', await listAnswers('e') && (await suggestions.count()) >= 1 && (await suggestions.count()) <= 5 && (await ui.locator('.suggestions li.heading').count()) === 0, String(await suggestions.count()));
   const oneLetter = await lastAnswer();

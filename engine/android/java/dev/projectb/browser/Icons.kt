@@ -38,6 +38,7 @@ object Icons {
         "link" to "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
         "copy" to "M9 9h10v10H9zM5 15V5h10",
         "paste" to "M9 5.5H6V20h12V5.5h-3M9 4h6v3.5H9z",
+        "action" to "M13.5 3 6 13.5h6L10.5 21 18 10.5h-6z",
         "edit" to "M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3",
         "tab" to "M4 6h16v13H4zM4 10h16",
         // The Background panel's, the web panel's 16-unit ones at 1.5x (ui/backgroundPanel.js).

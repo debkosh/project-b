@@ -2,6 +2,8 @@
   import { tick, untrack } from 'svelte';
   import { asksFolders, chooseSuggestion, focusPage, searchBookmarks, send, shell, state as app, typedFirst } from '@/sdk/svelte.svelte.js';
   import { bookmarksUnder, inFolder } from '@/ui/bookmarks.js';
+  import { enterRuns } from '@/sdk/suggest.js';
+  import ActionRow from '@/ui/ActionRow.svelte';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
@@ -228,7 +230,7 @@
 
   function ask() {
     askedFor = typed;
-    const kinds = ['address', 'search', 'tab', 'history', ...(app.prefs.bookmarksCommandBox ? ['bookmark'] : [])];
+    const kinds = ['address', 'search', 'tab', 'history', 'action', ...(app.prefs.bookmarksCommandBox ? ['bookmark'] : [])];
     send({ t: 'suggest', id: (asked = nextQuery()), text: typed, kinds, rows: rowsFor(typed) });
   }
 
@@ -418,7 +420,7 @@
     >
   {/if}
   {#if editing}
-    <span class="said" aria-live="polite">{said && `Completes to ${said}`}</span>
+    <span class="said" aria-live="polite">{enterRuns(items) ? `Enter: ${items[0].title}` : said && `Completes to ${said}`}</span>
   {/if}
   </span>
   {#if !editing && tab.popupsBlocked}
@@ -450,20 +452,24 @@
         {#if !top}{@render page()}{/if}
       {:else}
         <ul class="suggestions" class:below={top} aria-label="Suggestions" data-answers={answers}>
-          {#each shown as item (`${item.kind}:${item.tab || item.url}`)}
-            <li data-kind={item.kind}>
+          {#each shown as item (`${item.kind}:${item.action || item.tab || item.url}`)}
+            <li data-kind={item.kind} class:enter={item === items[0] && enterRuns(items)}>
               <button class="go" onclick={() => choose(item)} oncontextmenu={(e) => {
                 e.preventDefault();
                 if (item.url && item.kind !== 'search') held(item);
               }}>
+                {#if item.kind === 'action'}
+                  <ActionRow row={item} />
+                {:else}
                 <Icon name={kindIcons[item.kind] || 'globe'} />
                 <span class="lines">
                   <span class="title">{item.title || item.url}</span>
                   <span class="url">{item.kind === 'search' || item.kind === 'address' ? item.detail : bareURL(item.url)}</span>
                 </span>
                 {#if item.kind === 'tab'}<span class="switch-tab">Switch to tab</span>{/if}
+                {/if}
               </button>
-              {#if item.kind !== 'tab'}
+              {#if item.kind !== 'tab' && item.kind !== 'action'}
                 <button class="fill" aria-label="Edit {item.kind === 'search' ? item.title : item.url}" onclick={() => fill(item.kind === 'search' ? item.title : item.url)}><Icon name={top ? 'fill' : 'fillDown'} /></button>
               {/if}
             </li>
@@ -844,6 +850,36 @@
   .url {
     color: var(--muted);
     font-size: calc(12 * var(--capped-rem) / 16);
+  }
+
+  .go :global(.ui-action) {
+    gap: 14px;
+    padding-right: 16px;
+    color: var(--text);
+    font-size: calc(14 * var(--capped-rem) / 16);
+  }
+
+  .go :global(.ui-action svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Enter runs this action, rather than searching. */
+  li.enter {
+    background: var(--accent-tint);
+  }
+
+  .go :global(.ui-action-words) {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .go :global(.ui-action-note) {
+    font-size: calc(12 * var(--capped-rem) / 16);
+  }
+
+  .go :global(.ui-action-key) {
+    display: none;
   }
 
   .fill {

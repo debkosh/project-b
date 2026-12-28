@@ -156,8 +156,11 @@ func (c *contextMenus) show(tab engine.TabID, cm engine.ContextMenu) {
 
 // phone says whether the shell chosen is a phone's, whose long-press sheet downloads,
 // shares and copies images too.
-func (c *contextMenus) phone() bool {
-	id := c.a.shells.InUse()
+func (c *contextMenus) phone() bool { return c.a.onPhone() }
+
+// onPhone says whether the shell in use is a phone's.
+func (a *App) onPhone() bool {
+	id := a.shells.InUse()
 	return slices.ContainsFunc(shells.All(), func(s shells.Shell) bool { return s.ID == id && s.Phone })
 }
 

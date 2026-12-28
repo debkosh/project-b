@@ -1,6 +1,8 @@
 <script setup>
 import { addressOf, shownAddress, shownParts } from '@/names.js';
 import AddressShown from '@/ui/AddressShown.vue';
+import ActionRow from '@/ui/ActionRow.vue';
+import { chooseSuggestion, enterRuns, pageKinds, pageRows, suggest } from '@/sdk/suggest.js';
 import { paint } from '@/ui/hues.js';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { addressField } from './address.js';
@@ -20,8 +22,13 @@ const text = ref('');
 const typed = ref('');
 const items = ref([]);
 const highlight = ref(-1);
+// The row Enter takes, where that isn't plain from the field; the arrows go on from it.
+const active = computed(() => (enterRuns(items.value, highlight.value) ? 0 : highlight.value));
 
 let latestQuery = 0;
+// The ask whose answer has an action first, which Enter runs. pageRows hides a search that
+// goes first, so the first row on screen doesn't say.
+let named = 0;
 
 const open = computed(() => focused.value && items.value.length > 0);
 const workspace = computed(() => workspaceOf(activeTab.value));
@@ -47,20 +54,20 @@ function onInput() {
     close();
     return;
   }
-  send({ t: 'suggest', id: ++latestQuery, text: text.value });
+  suggest(++latestQuery, text.value, pageKinds);
 }
 
 // Moving through the list shows that item in the field. Up from the first item, or down
 // from the last, comes back to what the user typed.
 function move(delta) {
-  const next = highlight.value + delta;
+  const next = active.value + delta;
   if (next < 0 || next >= items.value.length) {
     highlight.value = -1;
     text.value = typed.value;
     return;
   }
   highlight.value = next;
-  text.value = items.value[next].url;
+  text.value = items.value[next].kind === 'history' ? items.value[next].url : typed.value;
 }
 
 function onKeydown(e) {
@@ -92,12 +99,16 @@ function onKeydown(e) {
   }
 }
 
-function go(target) {
-  const value = (target ?? text.value).trim();
-  if (value === '') return;
-  text.value = value;
+// go takes a row, or with none, on Enter, the one chosen, or an action that goes first in the
+// list for what is typed now, else what the field says.
+function go(row) {
+  const value = text.value.trim();
+  if (!row && value === '') return;
+  row ||= items.value[highlight.value] || (named === latestQuery && items.value[0]);
+  const page = row?.kind === 'history' ? row.url : value;
   close();
-  send({ t: 'navigate', text: addressOf(value, activeTab.value.url), typed: true });
+  if (row && row.kind !== 'history') chooseSuggestion(row);
+  else send({ t: 'navigate', text: addressOf(page, activeTab.value.url), typed: true });
   input.value.blur();
   focusPage();
 }
@@ -137,7 +148,8 @@ function focusField() {
 onMounted(() => {
   addressField.suggestions = (id, list) => {
     if (id === latestQuery) {
-      items.value = list;
+      items.value = pageRows(list);
+      named = list[0]?.kind === 'action' ? id : 0;
       highlight.value = -1;
     }
   };
@@ -211,7 +223,7 @@ const marked = computed(() => siteMark(activeTab.value));
       role="combobox"
       :aria-expanded="open"
       aria-controls="suggestions"
-      :aria-activedescendant="highlight >= 0 ? `suggestion-${highlight}` : undefined"
+      :aria-activedescendant="active >= 0 ? `suggestion-${active}` : undefined"
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"
@@ -249,16 +261,19 @@ const marked = computed(() => siteMark(activeTab.value));
       <li
         v-for="(item, i) in items"
         :id="`suggestion-${i}`"
-        :key="item.url"
+        :key="item.action || item.url"
         role="option"
-        :aria-selected="i === highlight"
-        :class="{ active: i === highlight }"
+        :aria-selected="i === active"
+        :class="{ active: i === active }"
         @mouseenter="highlight = i"
-        @click="go(item.url)"
+        @click="go(item)"
       >
-        <span class="title">{{ item.title || item.url }}</span>
-        <span v-if="item.title" class="dash" aria-hidden="true"></span>
-        <span v-if="item.title" class="url">{{ item.url }}</span>
+        <ActionRow v-if="item.kind === 'action'" :row="item" />
+        <template v-else>
+          <span class="title">{{ item.title || item.url }}</span>
+          <span v-if="item.title" class="dash" aria-hidden="true"></span>
+          <span v-if="item.title" class="url">{{ item.kind === 'search' ? item.detail : item.url }}</span>
+        </template>
       </li>
     </ul>
     <PermissionPrompt v-if="prompt && !open && !panel" :key="prompt.id" v-shell class="prompt ui-hang" :prompt="prompt" />

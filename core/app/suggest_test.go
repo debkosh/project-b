@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -258,4 +259,35 @@ func TestPasteAndGoSaysWhatItWouldOpen(t *testing.T) {
 	r.visit("https://first.test/")
 	r.shell(fmt.Sprintf(`{"t":"chooseSuggestion","row":{"kind":"address","url":"http://plain.test/","typed":true},"newTab":true,"workspace":%q}`, work))
 	r.waitForTab(func(tab map[string]any) bool { return tab["url"] == "http://plain.test/" && tab["workspace"] == work })
+}
+
+// "move work" typed offers Move Tab to Work first, which opens the tab's page again there; with
+// Main the only workspace there is nowhere to move it.
+func TestMoveTabToAWorkspaceIsAnActionOfTheList(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	typed := func(text string) []any {
+		r.shell(`{"t":"suggest","id":9,"kinds":["search","action"],"text":"` + text + `"}`)
+		return r.waitFor(func(m map[string]any) bool { return m["t"] == "suggestions" })["items"].([]any)
+	}
+	if rows := typed("move main"); rows[0].(map[string]any)["kind"] != "search" {
+		t.Fatalf("with Main alone the rows are %v", rows)
+	}
+	var work string
+	r.onMain(func() {
+		w, err := r.a.Workspaces.Create("Work", "#5b7fd6")
+		if err != nil {
+			t.Error(err)
+		}
+		work = w.ID
+	})
+	rows := typed("move work")
+	row := rows[0].(map[string]any)
+	if row["title"] != "Move Tab to Work" || row["place"] != "Work" || row["color"] == "" || row["note"] != "Opens the page again there" || rows[1].(map[string]any)["kind"] != "search" {
+		t.Fatalf("rows = %v", rows)
+	}
+	b, _ := json.Marshal(map[string]any{"t": "chooseSuggestion", "row": row})
+	r.shell(string(b))
+	r.waitForTab(func(tab map[string]any) bool { return tab["url"] == "https://a.test/" && tab["workspace"] == work })
 }

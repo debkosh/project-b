@@ -2,7 +2,9 @@
   import PasswordKey from './PasswordKey.svelte';
   import { addressOf, shownAddress, shownParts } from '@/names.js';
   import { focusPage, send, shell, state as app } from '@/sdk/svelte.svelte.js';
+  import ActionRow from '@/ui/ActionRow.svelte';
   import AddressShown from '@/ui/AddressShown.svelte';
+  import { chooseSuggestion, enterRuns, pageKinds, pageRows, suggest } from '@/sdk/suggest.js';
   import { openSiteSettings, siteMark } from '@/sdk/sites.js';
 
   // The address field: url, the active tab's address, until something is typed in it.
@@ -19,10 +21,15 @@
   let text = $state('');
   let items = $state([]);
   let chosen = $state(-1);
+  // The row Enter takes, where that isn't plain from the field; the arrows go on from it.
+  const active = $derived(enterRuns(items, chosen) ? 0 : chosen);
   // What was typed, which Up and Down come back to past either end of the list.
   let typed = '';
   // The id of the last suggest sent: only its answer is listed.
   let asked = 0;
+  // The ask whose answer has an action first, which Enter runs. pageRows hides a search that
+  // goes first, so the first row on screen doesn't say.
+  let named = 0;
 
   const open = $derived(items.length > 0);
   let focused = $state(false);
@@ -46,13 +53,13 @@
     typed = text;
     chosen = -1;
     if (text.trim() === '') close();
-    else send({ t: 'suggest', id: ++asked, text });
+    else suggest(++asked, text, pageKinds);
   }
 
   function move(by) {
-    const next = chosen + by;
+    const next = active + by;
     chosen = next >= 0 && next < items.length ? next : -1;
-    text = chosen < 0 ? typed : items[chosen].url;
+    text = items[chosen]?.kind === 'history' ? items[chosen].url : typed;
   }
 
   function onkeydown(e) {
@@ -60,15 +67,18 @@
       e.preventDefault();
       move(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Enter') {
-      go(text);
+      go(items[chosen] || (named === asked && items[0]));
     } else if (e.key === 'Escape') {
       leave();
     }
   }
 
-  function go(value) {
-    if (value.trim() === '') return;
-    send({ t: 'navigate', text: addressOf(value.trim(), url), typed: true });
+  // go takes a row, or with none what the field says: on Enter the row chosen, or an action that
+  // goes first in the list for what is typed now.
+  function go(row) {
+    if (!row && text.trim() === '') return;
+    if (row && row.kind !== 'history') chooseSuggestion(row);
+    else send({ t: 'navigate', text: addressOf(row ? row.url : text.trim(), url), typed: true });
     leave();
   }
 
@@ -91,7 +101,8 @@
 
   export function suggestions(m) {
     if (m.id !== asked) return;
-    items = m.items;
+    items = pageRows(m.items);
+    named = m.items[0]?.kind === 'action' ? m.id : 0;
     chosen = -1;
   }
 </script>
@@ -106,7 +117,7 @@
     aria-expanded={open}
     aria-controls="suggestions"
     aria-autocomplete="list"
-    aria-activedescendant={chosen >= 0 ? `suggestion-${chosen}` : undefined}
+    aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined}
     autocomplete="off"
     autocapitalize="off"
     spellcheck="false"
@@ -133,11 +144,15 @@
     <!-- The keyboard stays in the field, which chooses with Up and Down: a press on the
          list doesn't take it. -->
     <ul id="suggestions" role="listbox" aria-label="Suggestions" use:shell onmousedown={(e) => e.preventDefault()}>
-      {#each items as item, i (item.url)}
+      {#each items as item, i (item.action || item.url)}
         <!-- svelte-ignore a11y_click_events_have_key_events a11y_interactive_supports_focus -->
-        <li id="suggestion-{i}" role="option" aria-selected={i === chosen} class:chosen={i === chosen} onmouseenter={() => (chosen = i)} onclick={() => go(item.url)}>
-          <span class="title">{item.title || item.url}</span>
-          {#if item.title}<span class="url">{item.url}</span>{/if}
+        <li id="suggestion-{i}" role="option" aria-selected={i === active} class:chosen={i === active} onmouseenter={() => (chosen = i)} onclick={() => go(item)}>
+          {#if item.kind === 'action'}
+            <ActionRow row={item} />
+          {:else}
+            <span class="title">{item.title || item.url}</span>
+            {#if item.title}<span class="url">{item.kind === 'search' ? item.detail : item.url}</span>{/if}
+          {/if}
         </li>
       {/each}
     </ul>

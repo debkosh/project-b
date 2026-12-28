@@ -803,6 +803,67 @@ input[type='checkbox'] {
   fill: currentColor;
 }
 
+/* An action in the address field's list: its mark, name, key and tag (ui/ActionRow). */
+.ui-action {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.ui-action svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--icon);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-action-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.ui-action-name,
+.ui-action-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-action-name i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 5px 0 3px;
+  border-radius: 50%;
+}
+
+.ui-action-note,
+.ui-action-key {
+  color: var(--muted);
+}
+
+.ui-action-note {
+  flex-shrink: 10;
+}
+
+.ui-action-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: calc(11rem / 16);
+}
+
 /* What an action did, over the window's foot (ui/toast.js). */
 .ui-toast {
   position: fixed;

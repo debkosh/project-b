@@ -201,6 +201,7 @@ mock() {
     run "a page's dialog and a passkey's card keep the keyboard when the page is pressed as they open, in every desktop shell" node shell/e2e/page-dialog-keys.cjs
     run "renaming a tab: its dialog in every desktop shell, the tab menus and the phone's card menu" node shell/e2e/rename-tab.cjs
     run "Copy Address in every desktop shell, and the words that say so" node shell/e2e/copy-address.cjs
+    run "actions typed by name in the address field, in every web shell" node shell/e2e/typed-actions.cjs
     run "a warning's Details: Open anyway behind it, in place, after its half second, in every shell" node shell/e2e/notice-details.cjs
     run "translating a page on the desktop: the 文A button, its panel, the page menu, the site row and Settings' Languages (docs/translate.md)" node shell/e2e/translate.cjs
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs

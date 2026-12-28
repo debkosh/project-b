@@ -1,6 +1,7 @@
 package suggest
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"testing"
@@ -496,5 +497,42 @@ func TestRowsNameASiteByTheEnginesName(t *testing.T) {
 	}
 	if typed == 0 {
 		t.Error("typed: no history row")
+	}
+}
+
+// An action takes Enter only when it is named plainly: its first word whole, then words that
+// start later ones of its name, in order.
+func TestAnActionNamedPlainlyTakesEnter(t *testing.T) {
+	m := manager(t)
+	m.src.Actions = func() []Action {
+		return []Action{
+			{ID: "newWindow", Title: "Move Tab to New Window"}, {ID: "work", Title: "Move Tab to Work", Place: "Work"},
+			{ID: "newIn", Title: "New Tab in Workspace"}, {ID: "new", Title: "New Tab"}, {ID: "rename", Title: "Rename Tab…"},
+			{ID: "downloads", Title: "Downloads"}, {ID: "quit", Title: "Quit Project B", NoEnter: true},
+		}
+	}
+	for _, c := range []struct{ typed, want string }{
+		{"move work", "work search"},
+		{"Move wo", "work search"},
+		{"move tab work", "work search"},
+		{"rename tab", "rename search"},
+		{"new tab", "new search newIn"},
+		{"move w", "search"},
+		{"mov work", "search"},
+		{"move work to friday", "search"},
+		{"work move", "search"},
+		{"move", "search newWindow work"},
+		{"downloads", "search downloads"},
+		{"download", "search downloads"},
+		{"quit project", "search quit"},
+		{"new.tab", "address search"},
+	} {
+		var got []string
+		for _, r := range query(m, 0, c.typed, []string{KindAddress, KindSearch, KindAction}) {
+			got = append(got, cmp.Or(r.Action, r.Kind))
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%q gives %v, not %s", c.typed, got, c.want)
+		}
 	}
 }

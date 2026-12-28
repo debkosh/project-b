@@ -16,7 +16,7 @@ import org.json.JSONObject
 // The native Mobile shell's sheets, each the web Mobile shell's (GroupSheet, CardMenu,
 // LinkSheet), drawn into a Sheet's content.
 
-private fun dot(context: Context, palette: Palette, color: String, size: Int) = View(context).apply {
+fun dot(context: Context, palette: Palette, color: String, size: Int) = View(context).apply {
     background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(palette.item(color)) }
     minimumWidth = size
 }

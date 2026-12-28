@@ -71,6 +71,11 @@ type Row struct {
 	Action string `json:"action,omitempty"`
 	Inline string `json:"inline,omitempty"`
 	Typed  bool   `json:"typed,omitempty"`
+	// An action's: Note, what else it does; Place, the workspace its title ends with, and Color
+	// that one's, for its dot.
+	Note  string `json:"note,omitempty"`
+	Place string `json:"place,omitempty"`
+	Color string `json:"color,omitempty"`
 }
 
 // Tab is an open tab as the list shows it: Detail is its second line, its workspace.
@@ -88,6 +93,10 @@ type Action struct {
 	ID     string
 	Title  string
 	Detail string
+	// As the row's.
+	Note, Place, Color string
+	// NoEnter: never first, as one that closes what the person is in the middle of.
+	NoEnter bool
 }
 
 // Bookmark is a bookmark as the list shows it.
@@ -272,7 +281,8 @@ func markTyped(rows []Row) []Row {
 
 // rows is the list for text, from what history found for it, list, and for its completion,
 // found, at most most rows besides the actions. First what Enter does: the completion, else
-// the address when the text reads as one, else the search. Then up to two open tabs, then the
+// the address when the text reads as one, else an action it names plainly with the search
+// next, else the search, with an action of one word it names next. Then up to two open tabs, then the
 // pages from history and the bookmarks by their visits, a typed visit counting typedWeight,
 // a bookmark ahead of a page with as many; then up to two actions, and the search last when
 // it wasn't first. An address shows once, as the highest of its kinds: an open tab, then a
@@ -308,6 +318,7 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 		rows = append(rows, c)
 		shown[c.URL] = true
 	}
+	actions, firm := m.actions(q, want)
 	var search *Row
 	if m.src.Engine != nil && want[KindSearch] {
 		name, find := m.src.Engine()
@@ -319,7 +330,20 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 			rows = append(rows, Row{Kind: KindAddress, Title: strings.TrimSpace(text), Detail: "Go to address", URL: u})
 		}
 	} else if search != nil && len(rows) == 0 {
-		rows = append(rows, *search)
+		// An action named plainly takes Enter, the search one row away; one of a single word is
+		// too often a search, and comes second.
+		if len(actions) > 0 && firm == takes {
+			rows = append(rows, actions[0], *search)
+		} else {
+			rows = append(rows, *search)
+			if len(actions) > 0 && firm == whole {
+				rows = append(rows, actions[0])
+			}
+		}
+		if len(rows) == 2 {
+			actions = actions[1:]
+			most++
+		}
 		search = nil
 	}
 	// room is how many more rows fit, the search's place at the end kept.
@@ -399,32 +423,102 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 		rows = append(rows, p.row)
 	}
 
-	// Asked for alone, as a field's actions-only mode does, the actions have the whole list
-	// and one letter is enough.
-	only := len(want) == 1
-	if want[KindAction] && m.src.Actions != nil && (len(q) >= 2 || only) {
-		// One whose title starts with the text comes before one that only holds it.
-		var starts, holds []Row
-		for _, a := range m.src.Actions() {
-			low := strings.ToLower(a.Title)
-			row := Row{Kind: KindAction, Title: a.Title, Detail: a.Detail, Action: a.ID}
-			if strings.HasPrefix(low, q) {
-				starts = append(starts, row)
-			} else if strings.Contains(low, q) {
-				holds = append(holds, row)
-			}
-		}
-		all := append(starts, holds...)
-		n := maxActions
-		if only {
-			n = maxRows
-		}
-		rows = append(rows, all[:min(len(all), n)]...)
-	}
+	rows = append(rows, actions...)
 	if search != nil {
 		rows = append(rows, *search)
 	}
 	return rows
+}
+
+// How surely a text names an action: not at all, by the whole of a name of one word, or by
+// enough of a longer one to take Enter.
+const (
+	loosely = iota
+	whole
+	takes
+)
+
+// actions are the rows of the actions text q finds, at most maxActions, and how surely it names
+// the first of them: the surest first, then those whose title starts with it, then those that
+// hold it. Asked for alone, as a field's actions-only mode does, they have the whole list and one
+// letter is enough.
+func (m *Manager) actions(q string, want map[string]bool) ([]Row, int) {
+	only := len(want) == 1
+	if !want[KindAction] || m.src.Actions == nil || len(q) < 2 && !only {
+		return nil, loosely
+	}
+	type found struct {
+		row               Row
+		firm, words, rank int
+	}
+	var all []found
+	for _, a := range m.src.Actions() {
+		low := strings.ToLower(a.Title)
+		f := found{row: Row{Kind: KindAction, Title: a.Title, Detail: a.Detail, Action: a.ID, Note: a.Note, Place: a.Place, Color: a.Color}}
+		f.firm, f.words = names(low, q)
+		if a.NoEnter {
+			f.firm = loosely
+		}
+		switch {
+		case strings.HasPrefix(low, q):
+			f.rank = 2
+		case strings.Contains(low, q):
+			f.rank = 1
+		case f.firm == loosely:
+			continue
+		}
+		all = append(all, f)
+	}
+	slices.SortStableFunc(all, func(a, b found) int {
+		short := 0
+		if a.firm == takes && b.firm == takes {
+			short = a.words - b.words
+		}
+		return cmp.Or(b.firm-a.firm, short, b.rank-a.rank)
+	})
+	if len(all) == 0 {
+		return nil, loosely
+	}
+	n := maxActions
+	if only {
+		n = maxRows
+	}
+	rows := make([]Row, min(len(all), n))
+	for i := range rows {
+		rows[i] = all[i].row
+	}
+	return rows, all[0].firm
+}
+
+// names is how surely q names an action, and how many words its title has. To take Enter q has
+// the title's first word whole, then each of its words starting a later one of the title's, in
+// order, and two letters of the last: "move work" for Move Tab to Work.
+func names(title, q string) (firm, words int) {
+	name := strings.Fields(strings.NewReplacer("…", "", ",", "").Replace(title))
+	typed := strings.Fields(q)
+	if len(name) == 0 || len(typed) == 0 || typed[0] != name[0] {
+		return loosely, len(name)
+	}
+	if len(typed) == 1 {
+		if len(name) == 1 {
+			return whole, 1
+		}
+		return loosely, len(name)
+	}
+	at := 1
+	for _, w := range typed[1:] {
+		for at < len(name) && !strings.HasPrefix(name[at], w) {
+			at++
+		}
+		if at == len(name) {
+			return loosely, len(name)
+		}
+		at++
+	}
+	if utf8.RuneCountInString(typed[len(typed)-1]) < 2 {
+		return loosely, len(name)
+	}
+	return takes, len(name)
 }
 
 // matcher is whether a tab or a bookmark, by its title and address, matches q: under three

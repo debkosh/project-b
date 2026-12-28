@@ -1,6 +1,7 @@
 <script>
   import { activeTab, chooseSuggestion, send, shell, state as go, suggest, tabLabel } from '@/sdk/svelte.svelte.js';
   import Favicon from './Favicon.svelte';
+  import ActionRow from '@/ui/ActionRow.svelte';
   import Icon from './Icon.svelte';
   import * as g from './arshell.svelte.js';
 
@@ -53,8 +54,10 @@
         .map((t) => ({ kind: 'tab', section: 'Tabs', tab: t, label: tabLabel(t), detail: g.hostOf(t.url), row: { kind: 'tab', tab: t.id } }));
     }
     // Curve's own order: words look among the tabs, history and actions first, so the
-    // search Go puts first goes last when anything else matched.
-    const ordered = list.length > 1 && list[0].kind === 'search' ? [...list.slice(1), list[0]] : list;
+    // search Go puts first goes last when anything else matched, the actions just before it.
+    const isAction = (r) => r.kind === 'action';
+    const rest = list.slice(1);
+    const ordered = rest.length && list[0].kind === 'search' ? [...rest.filter((r) => !isAction(r)), ...rest.filter(isAction), list[0]] : list;
     return ordered.map((r) => ({
       kind: kinds[r.kind],
       section: sections[r.kind],
@@ -168,9 +171,13 @@
           {/if}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li id="row-{i}" role="option" aria-selected={i === chosen} class:chosen={i === chosen} onmouseenter={() => (chosen = i)} onclick={(e) => run(row, e.metaKey || e.ctrlKey)}>
-            {#if row.kind === 'tab'}<Favicon tab={row.tab} />{:else}<span class="icon"><Icon name={icons[row.kind]} /></span>{/if}
-            <span class="label">{row.label}</span>
-            {#if row.detail}<span class="detail">{row.detail}</span>{/if}
+            {#if row.kind === 'action'}
+              <ActionRow row={row.row} tag={false} />
+            {:else}
+              {#if row.kind === 'tab'}<Favicon tab={row.tab} />{:else}<span class="icon"><Icon name={icons[row.kind]} /></span>{/if}
+              <span class="label">{row.label}</span>
+              {#if row.detail}<span class="detail">{row.detail}</span>{/if}
+            {/if}
           </li>
         {/each}
       </ul>

@@ -9273,6 +9273,64 @@ def own_address_again():
             use_shell("")
 
 
+def typed_actions():
+    """An action typed by name in the address field, in both Mobile shells: "downloads", one word,
+    is the second row, untinted, and Enter searches; "move work" has Move Tab to Work in the row by
+    the field, tinted, the search next, and Enter takes the tab to that workspace."""
+    def rows():
+        """The list's rows from the field up: its actions and its search, each a name and a box."""
+        view = screen_parts().get("shell")
+        name = lambda n: re.sub(r"\s+", " ", n.get("content-desc") or n.get("text") or "").strip()
+        nodes = [(name(n), box(n)) for n in (view.iter("node") if view is not None else ()) if n.get("clickable") == "true"]
+        found = [("action", name, b) for name, b in nodes if name.endswith("Action")] + [("search", name[len("Edit "):], b) for name, b in nodes if name in ("Edit move work", "Edit downloads")]
+        return sorted(found, key=lambda r: -r[2][1])
+
+    tabs = lambda: [t for w in profile_json("session.json").get("windows", []) for t in w["tabs"]]
+    # The row's colour between its foot and its words, away from the arrow, as (r, g, b).
+    ground = lambda row: pixel_at(box(see("shell", kind=FIELD))[0] + 40, row[2][3] - 6)
+    kept = profile_json("workspaces.json")
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        prefs = profile_json("prefs.json")
+        prefs["addressBarPosition"] = "bottom"
+        profile_file("prefs.json", prefs)
+        profile_file("workspaces.json", {"version": 2, "workspaces": [{"id": "", "name": "Main", "color": "#3470d0"}, {"id": "0a1b2c3d", "name": "Work", "color": "#c2410c"}]})
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            type_in_bar("downloads")
+            two = until(lambda: (lambda r: r if [k for k, _, _ in r][:2] == ["search", "action"] else None)(rows()), 10)
+            shot("79-typed-downloads-" + shell)
+            check(shell + ": an action of one word comes after the search", two is not None and two[1][1].startswith("Downloads"), two or rows())
+            check(shell + ": and neither row is tinted", two is not None and ground(two[0]) == ground(two[1]), two and (ground(two[0]), ground(two[1])))
+            key(66)
+            check(shell + ": and Enter searches", until(lambda: any(t["url"].startswith("https://") and "=downloads" in t["url"] for t in tabs()), 20) is True, [t["url"] for t in tabs()])
+
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            type_in_bar("move work")
+            two = until(lambda: (lambda r: r if [k for k, _, _ in r][:2] == ["action", "search"] else None)(rows()), 10)
+            shot("79-typed-move-work-" + shell)
+            check(shell + ": \"move work\" has Move Tab to Work by the field and the search next", two is not None and re.fullmatch(r"Move Tab to ?Work,? Opens the page again there,? Action", two[0][1]) is not None, two or rows())
+            check(shell + ": the row Enter takes is tinted, the search's isn't", two is not None and ground(two[0]) != ground(two[1]), two and (ground(two[0]), ground(two[1])))
+            key(66)
+            check(shell + ": and Enter takes the tab to Work", until(lambda: any(t["url"].endswith("/a") and t["workspace"] == "0a1b2c3d" for t in tabs()), 20) is True, tabs())
+            check(shell + ": with no search", not any("=move" in t["url"] for t in tabs()), [t["url"] for t in tabs()])
+        except TimeoutError:
+            stopped_here("typed_actions", "typed_actions-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            prefs = profile_json("prefs.json")
+            prefs.pop("addressBarPosition", None)
+            profile_file("prefs.json", prefs)
+            workspaces_back(kept)
+            use_shell("")
+
+
 def phone_completion():
     """Both Mobile shells complete what is typed to an address visited before (docs/ux-guide.md,
     "Completing an address"): drawn after the caret, its search the second row; Backspace
@@ -10697,7 +10755,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, typed_actions, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

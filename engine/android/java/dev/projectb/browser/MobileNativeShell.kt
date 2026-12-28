@@ -89,6 +89,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var asked = 0
     // Go's answer the list shows, and its row the field completes to, null for none.
     private var answered = JSONArray()
+    // The ask it answers: typing on asks again.
+    private var answeredAsk = 0
     private var completing: JSONObject? = null
     // What the field held before the last change, whether that change took letters away, and the
     // addresses a Backspace has declined, until the field is emptied or left.
@@ -1962,12 +1964,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             suggest(JSONArray())
         } else {
             send(JSONObject().put("t", "suggest").put("id", ++asked).put("text", text).put("rows", 6)
-                .put("kinds", JSONArray(listOf("address", "search", "history"))))
+                .put("kinds", JSONArray(listOf("address", "search", "history", "action"))))
         }
     }
 
     // Go's list for what is typed now, and the address it completes to, drawn after the caret.
     private fun answer(items: JSONArray) {
+        answeredAsk = asked
+        items.optJSONObject(0)?.takeIf { it.optString("kind") == "action" }?.let { address.announceForAccessibility("Enter: ${it.optString("title")}") }
         val first = items.optJSONObject(0)
         val rest = first?.optString("inline") ?: ""
         val text = address.text.toString()
@@ -1977,10 +1981,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         suggest(items)
     }
 
-    // Enter goes where the field shows: the address it completes to, else what is typed.
+    // Enter goes where the field shows: the address it completes to, else what is typed, which
+    // may name an action, first in the list for it.
     private fun enter() {
         val row = completing
-        if (row != null && address.drawn.isNotEmpty()) choose(row) else go(address.text.toString())
+        val action = answered.optJSONObject(0)?.takeIf { it.optString("kind") == "action" && answeredAsk == asked }
+        if (row != null && address.drawn.isNotEmpty()) choose(row) else if (action != null) choose(action) else go(address.text.toString())
     }
 
     private fun choose(row: JSONObject) {
@@ -2001,7 +2007,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val search = listed.firstOrNull { it.optString("kind") == "search" }
         val page = listed.firstOrNull()?.takeIf { completing != null && address.drawn.isNotEmpty() && it.optString("inline").isNotEmpty() }
         val typedWhole = listed.firstOrNull { it.optString("kind") == "address" && it.optString("inline").isEmpty() }
-        val first = if (page != null) listOfNotNull(page, search) else listOfNotNull(typedWhole ?: search)
+        val action = listed.firstOrNull()?.takeIf { it.optString("kind") == "action" }
+        val first = if (page != null) listOfNotNull(page, search) else if (action != null) listOfNotNull(action, search) else listOfNotNull(typedWhole ?: search)
         val rows = first + listed.filter { row -> first.none { it === row } }
         val fromTop = addressBarPosition != "top" && suggestionsFromTop
         val ordered = if (addressBarPosition == "top" || fromTop) rows else rows.reversed()
@@ -2010,7 +2017,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             val url = item.optString("url")
             val kind = item.optString("kind")
             val title = item.optString("title").ifEmpty { url }
-            val under = if (kind == "history") bare(url) else item.optString("detail")
+            val under = if (kind == "history") bare(url) else if (kind == "action") item.optString("note") else item.optString("detail")
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -2019,9 +2026,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 setOnClickListener { choose(item) }
                 background = android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
+                    // Enter runs this one, rather than searching.
+                    if (item === action) addState(intArrayOf(), android.graphics.drawable.ColorDrawable(palette.accentTint))
                 }
             }
-            asButton(row, if (kind == "history") "Go to $title" else "$title, $under")
+            asButton(row, if (kind == "history") "Go to $title" else if (kind == "action") listOf(title, under, "Action").filter { it.isNotEmpty() }.joinToString(", ") else "$title, $under")
             // Held, the link sheet, with Remove from history for a page from history.
             if (url.isNotEmpty() && kind != "search") row.setOnLongClickListener {
                 holdLink(url, title, if (kind == "history") listOf(
@@ -2031,16 +2040,33 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             }
             row.addView(IconView(context, if (kind == "address") "globe" else kind, palette.icon), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
             val lines = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            lines.addView(label(context, 14f, palette.text).apply { text = title })
-            lines.addView(label(context, 12f, palette.muted).apply { text = under })
+            // A workspace a tab is moved to has its dot before its name.
+            val place = item.optString("place")
+            if (place.isEmpty()) lines.addView(label(context, 14f, palette.text).apply { text = title })
+            else lines.addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(label(context, 14f, palette.text).apply { text = title.removeSuffix(place) })
+                addView(dot(context, palette, item.optString("color"), dp(8)), LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(5) })
+                addView(label(context, 14f, palette.text).apply { text = place })
+            })
+            if (under.isNotEmpty()) lines.addView(label(context, 12f, palette.muted).apply { text = under })
             row.addView(lines, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            suggestions.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+            // Nothing of an action to edit.
+            if (kind == "action") {
+                row.addView(label(context, 11f, palette.muted).apply {
+                    text = "Action"
+                    setPadding(dp(6), dp(1), dp(6), dp(1))
+                    background = rounded(android.graphics.Color.TRANSPARENT, dpf(4), palette.line, dp(1))
+                }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(12); marginEnd = dp(16) })
+                continue
+            }
             val fill = IconButton(context, if (addressBarPosition == "top") "fill" else "fillDown", "Edit $title").apply {
                 ink = palette.icon; press = palette.press
                 val puts = if (kind == "search") title else url
                 setOnClickListener { address.setText(puts); address.setSelection(puts.length) }
             }
             row.addView(fill, LinearLayout.LayoutParams(dp(48), dp(48)))
-            suggestions.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         }
         suggestions.visibility = if (rows.isEmpty()) GONE else VISIBLE
         report()

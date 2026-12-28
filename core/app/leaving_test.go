@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -520,5 +521,60 @@ func TestDeletingAWorkspaceNamesItsUnsavedPages(t *testing.T) {
 	m := r.waitOn(page, func(m map[string]any) bool { return m["t"] == "workspaceLoss" })["workspaceLoss"].(map[string]any)
 	if m["id"] != "" || len(names(m, 0)) != 1 {
 		t.Fatalf("the loss: %v", m)
+	}
+}
+
+// Typed by name, both take the way the menus do: a move of a page that would lose something asks
+// first, and Reopen Closed Tab brings the tab back.
+func TestActionsTypedByNameAskAndReopen(t *testing.T) {
+	r := leaveRig{start(t, t.TempDir())}
+	defer r.stop()
+	ids := r.open(1)
+	var work string
+	r.on(func() {
+		w, err := r.a.Workspaces.Create("Work", "#5b7fd6")
+		if err != nil {
+			t.Error(err)
+		}
+		work = w.ID
+	})
+	choose := func(text, title string) {
+		t.Helper()
+		r.shell(`{"t":"suggest","id":9,"kinds":["search","action"],"text":"` + text + `"}`)
+		row := r.waitFor(func(m map[string]any) bool { return m["t"] == "suggestions" })["items"].([]any)[0].(map[string]any)
+		if row["title"] != title {
+			t.Fatalf("%q puts %v first, want %q", text, row["title"], title)
+		}
+		b, _ := json.Marshal(map[string]any{"t": "chooseSuggestion", "row": row})
+		r.shell(string(b))
+	}
+	at := func() (workspace, url string) {
+		r.on(func() { x, _ := r.a.Tabs.Get(r.a.Tabs.ActiveID()); workspace, url = x.Workspace, x.URL })
+		return
+	}
+	r.shell(fmt.Sprintf(`{"t":"activateTab","id":%d}`, ids[0]))
+	r.e.Settle()
+	r.unsaved("yes", ids[0])
+	_, url := at()
+	choose("move work", "Move Tab to Work")
+	q := r.question()
+	if q["title"] != "Reopen in Work?" {
+		t.Fatalf("the question: %v", q)
+	}
+	r.answer(q, false)
+	if w, u := at(); w != "" || u != url {
+		t.Fatalf("after Stay the tab is in %q at %s", w, u)
+	}
+	choose("move work", "Move Tab to Work")
+	r.answer(r.question(), true)
+	r.waitForTab(func(tab map[string]any) bool { return tab["url"] == url && tab["workspace"] == work })
+	r.e.Settle()
+
+	r.shell(fmt.Sprintf(`{"t":"closeTab","id":%d}`, ids[1]))
+	r.e.Settle()
+	choose("reopen closed tab", "Reopen Closed Tab")
+	r.e.Settle()
+	if n := r.tabs(); n != 2 {
+		t.Fatalf("%d tabs after reopening, want 2", n)
 	}
 }

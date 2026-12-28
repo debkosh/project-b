@@ -620,7 +620,12 @@ field, or after it on a phone; an address shows once, and an open tab offers Swi
 3. **Short text matches starts only.** Under three characters, a row matches only where its
    host starts with the text, or a word of its title does. From three characters on, a
    match anywhere counts.
-4. **Enter's row comes first.** That's the completion, else the address, else the search.
+4. **Enter's row comes first.** That's the completion, else the address, else an action named
+   plainly, else the search. Named plainly is its first word whole, then words that start later
+   ones of its name, in order, with two letters of the last: "move work" is Move Tab to Work. The
+   search is then second. An action of one word is second to the search, and Quit and Close Window
+   never come first. A phone offers only the actions that can run there. Curve's Command Bar puts
+   its search last and what it found first, as before.
    The search row goes last whenever it isn't first; on a phone it is second while an address
    completes, a tap away (ux, 2026-12-24).
 5. **Headings only with nothing typed.** A typed list has none, as each row's icon says its
@@ -638,7 +643,7 @@ field, or after it on a phone; an address shows once, and an open tab offers Swi
 | Nothing typed, on a new tab | No list: the new tab page is the list, in the order Frequently visited, Recently closed (3 at most), Bookmarks. | The new tab's command box, as before: 8 rows at most of sites and bookmarks. The address bar shows no list. |
 | Nothing typed, on a page | The page's own row, with Copy, Share and Edit, and nothing else: no sites, no closed tabs. While Bookmarks in the address bar is on, the bookmarks follow as their own row of tiles. | No list. |
 | 1–2 characters | Enter's row and up to 4 more: open tabs (2 at most), then the pages from history and the bookmarks by their visits, then the search. Starts only. | The same, with up to 5 more. |
-| 3 or more characters | Enter's row, then rows in the same order, as many as fit above the keyboard: at least 5 in all, 6 on a common phone, 8 at most. | 8 rows at most, and up to 2 actions besides in Curve's Command Bar. |
+| 3 or more characters | Enter's row, then rows in the same order, as many as fit above the keyboard: at least 5 in all, 6 on a common phone, 8 at most. | 8 rows at most, and up to 2 actions besides. |
 
 **Ranking.** Rows rank by visits: a page visited more comes first, and a visit typed in the
 field counts three, a clicked one one. A bookmark goes ahead of another page only when their

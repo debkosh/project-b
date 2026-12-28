@@ -1,4 +1,5 @@
 <script setup>
+import { enterRuns } from '@/sdk/suggest.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { activeTab, bookmark, chooseSuggestion, focusPage, isBookmarked, send, showingFolders, state, suggest, tabLabel, typedFirst } from '@/sdk/vue.js';
 import { byId, hasFolder } from '@/ui/bookmarks.js';
@@ -24,6 +25,8 @@ const text = ref('');
 const typed = ref('');
 const items = ref([]);
 const highlight = ref(-1);
+// The row Enter takes, where that isn't plain from the field; the arrows go on from it.
+const active = computed(() => (enterRuns(items.value, highlight.value) ? 0 : highlight.value));
 // Whether the bar holds what the user typed rather than the page's address. Typed text
 // stays through a blur, the window losing focus or the page loading, as browsers keep it,
 // until Enter, Escape or another tab takes it away.
@@ -146,7 +149,7 @@ function onBeforeInput(e) {
 // from the last, comes back to what the user typed.
 function move(delta) {
   inline.value = '';
-  const next = highlight.value + delta;
+  const next = active.value + delta;
   if (next < 0 || next >= items.value.length) {
     highlight.value = -1;
     text.value = typed.value;
@@ -433,7 +436,7 @@ function closeMarked() {
       role="combobox"
       :aria-expanded="open"
       aria-controls="suggestions"
-      :aria-activedescendant="highlight >= 0 ? `suggestion-${highlight}` : undefined"
+      :aria-activedescendant="active >= 0 ? `suggestions-${active}` : undefined"
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"

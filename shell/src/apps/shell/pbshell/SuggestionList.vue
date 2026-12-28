@@ -1,10 +1,12 @@
 <script setup>
 import { computed } from 'vue';
+import { enterRuns } from '@/sdk/suggest.js';
 import { state } from '@/sdk/vue.js';
+import ActionRow from '@/ui/ActionRow.vue';
 
 // Go's one suggestion list (docs/daily-driver.md), as the standard shell draws it wherever
 // it is asked for: under the address field, or under the new tab's box. Rows keep Go's
-// order; a heading goes before each run of open tabs, history, actions and bookmarks. The
+// order; a heading goes before each run of open tabs, history and bookmarks. The
 // first row is what Enter does, and is chosen until the arrow keys move; one that completes
 // the field (inline) has no heading, as it is what the field shows. With nothing typed
 // (first), Go's history rows are the sites visited most.
@@ -14,7 +16,6 @@ const emit = defineEmits(['choose', 'hover']);
 const headings = computed(() => ({
   tab: 'Open tabs',
   history: props.first ? 'Frequently visited' : 'History',
-  action: 'Actions',
   bookmark: 'Bookmarks',
 }));
 
@@ -27,6 +28,9 @@ const rows = computed(() =>
 );
 
 
+// The row Enter takes, where that isn't plain from the field.
+const active = computed(() => (enterRuns(props.items, props.highlight) ? 0 : props.highlight));
+
 const favicon = (row) => (row.kind === 'tab' ? state.tabs.find((t) => t.id === row.tab)?.favicon : '');
 </script>
 
@@ -38,25 +42,26 @@ const favicon = (row) => (row.kind === 'tab' ? state.tabs.find((t) => t.id === r
         :id="`${id}-${r.i}`"
         role="option"
         :data-kind="r.row.kind"
-        :aria-selected="r.i === highlight"
-        :class="{ active: r.i === highlight }"
+        :aria-selected="r.i === active"
+        :class="{ active: r.i === active }"
         @mouseenter="emit('hover', r.i)"
         @click="emit('choose', r.i)"
       >
+        <ActionRow v-if="r.row.kind === 'action'" :row="r.row" />
+        <template v-else>
         <img v-if="favicon(r.row)" class="icon" :src="favicon(r.row)" alt="" width="16" height="16" />
         <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
           <path v-if="r.row.kind === 'address'" d="M3 8h10M9 4l4 4-4 4" />
           <template v-else-if="r.row.kind === 'search'"><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3.25 3.25" /></template>
           <template v-else-if="r.row.kind === 'history'"><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.5" /></template>
-          <path v-else-if="r.row.kind === 'action'" d="M9 2 4 9h4l-1 5 5-7H8z" />
           <path v-else-if="r.row.kind === 'bookmark'" d="m8 2.5 1.7 3.5 3.8.5-2.8 2.6.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.6 3.8-.5z" />
           <template v-else><rect x="2.5" y="4" width="11" height="9" rx="1.5" /><path d="M2.5 6.5h11" /></template>
         </svg>
         <span class="title">{{ r.row.title || r.row.url }}</span>
-        <span v-if="r.row.detail && r.row.kind !== 'action'" class="detail">{{ r.row.detail }}</span>
+        <span v-if="r.row.detail" class="detail">{{ r.row.detail }}</span>
         <span v-if="r.row.kind === 'tab'" class="tag">Switch to tab</span>
-        <span v-else-if="r.row.kind === 'action' && r.row.detail" class="key">{{ r.row.detail }}</span>
-        <span v-else-if="r.i === highlight" class="key" aria-hidden="true">↩</span>
+        </template>
+        <span v-if="r.row.kind !== 'tab' && r.i === active" class="key" aria-hidden="true">↩</span>
       </li>
     </template>
   </ul>

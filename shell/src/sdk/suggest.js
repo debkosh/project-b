@@ -26,12 +26,22 @@ export function chooseSuggestion(row, newTab = false, workspace = undefined) {
   send({ t: 'chooseSuggestion', row, newTab, ...(workspace === undefined ? {} : { workspace }) });
 }
 
+// pageKinds and pageRows are for a field that lists only pages: Go's list for the kinds, without
+// its search, which Enter does unlisted, unless an action goes first and leaves it one row away.
+export const pageKinds = ['search', 'history', 'action'];
+export const pageRows = (items) => (items[0]?.kind === 'action' ? items : items.filter((r) => r.kind !== 'search'));
+
+// enterRuns says whether Enter runs the list's first action, with none of its rows chosen: Go puts
+// one ahead of the search only then. Its row is tinted as a chosen one is.
+export const enterRuns = (items, chosen = -1) => chosen < 0 && items[0]?.kind === 'action' && items.some((r) => r.kind === 'search');
+
 // typedFirst is a list after a delete, when Enter must be what was typed: the row that is
 // the typed text, the address or else the search whose title is the text, goes first, and
 // the completing row, which may be an address row for a host, keeps its place with no
 // completion. The search is otherwise last (docs/daily-driver.md, What the address field
 // suggests).
 export function typedFirst(list, text) {
+  if (list[0]?.kind === 'action') return list; // Named by what is typed as it is.
   const rows = list.map((r, i) => (i === 0 ? { ...r, inline: '' } : r));
   const own = rows.findIndex((r, i) => i > 0 && (r.kind === 'address' || r.kind === 'search') && r.title === text.trim());
   return own > 0 ? [rows[own], ...rows.slice(0, own), ...rows.slice(own + 1)] : rows;

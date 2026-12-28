@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"projectb/commands"
 	"projectb/engine"
 	"projectb/shell"
 	"projectb/suggest"
@@ -51,11 +52,14 @@ func (a *App) suggestSources() suggest.Sources {
 		Actions: func() []suggest.Action {
 			keys := a.Commands.ShownKeys()
 			titles := a.Commands.Titles()
+			if a.onPhone() {
+				titles = slices.DeleteFunc(titles, func(t commands.ActionTitle) bool { return !slices.Contains(phoneActions, t.ID) })
+			}
 			out := make([]suggest.Action, len(titles))
 			for i, t := range titles {
-				out[i] = suggest.Action{ID: t.ID, Title: t.Title, Detail: keys[t.ID]}
+				out[i] = suggest.Action{ID: t.ID, Title: t.Title, Detail: keys[t.ID], NoEnter: t.ID == "app.quit" || t.ID == "window.close"}
 			}
-			return out
+			return append(out, a.moveActions()...)
 		},
 		Engine: func() (string, func(string) string) {
 			e := a.Prefs.SearchEngine()
@@ -72,6 +76,36 @@ func (a *App) suggestSources() suggest.Sources {
 			return marks
 		},
 	}
+}
+
+// phoneActions are the actions a phone's list offers: what its menus run, and the tabs' own that
+// need no window or key.
+var phoneActions = []string{
+	"app.settings", "bookmarks.show", "downloads.show", "find.open", "history.show", "nav.reload", "page.desktopSite", "page.print",
+	"scan.code", "tab.close", "tab.duplicate", "tab.new", "tab.rename", "tab.reopenClosed",
+}
+
+// moveTab, before a workspace's id, is the action that takes the tab in front there.
+const moveTab = "tab.toWorkspace:"
+
+// moveActions are Move Tab to each other workspace, for a site's tab, as its menu has them.
+func (a *App) moveActions() []suggest.Action {
+	t := a.Tabs.Active()
+	if !pinnable(t) || a.inApp() {
+		return nil
+	}
+	var out []suggest.Action
+	for _, w := range a.Workspaces.List() {
+		if w.ID == t.Workspace {
+			continue
+		}
+		act := suggest.Action{ID: moveTab + w.ID, Title: "Move Tab to " + w.Name, Place: w.Name, Color: w.Color}
+		if a.Tabs.Reopens(t.ID, w.ID) {
+			act.Note = "Opens the page again there"
+		}
+		out = append(out, act)
+	}
+	return out
 }
 
 // suggestShellPart runs the row a shell's user chose: an address, a search, a page or a
@@ -140,7 +174,11 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 					a.ActivateRequested(engine.TabID(c.Row.Tab))
 				}
 			case suggest.KindAction:
-				a.Commands.Run(c.Row.Action)
+				if to, ok := strings.CutPrefix(c.Row.Action, moveTab); ok {
+					a.tabToWorkspace(w, active, to)
+				} else {
+					a.Commands.Run(c.Row.Action)
+				}
 			case suggest.KindClosed:
 				// The newest closed tab at that address: the list may have changed since it
 				// was sent, so the row names it by its address, not its place.
