@@ -13,6 +13,7 @@
 #include "components/crash/core/common/crash_key.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "net/base/features.h"
 #include "net/http/http_network_session.h"
 #include "net/socket/client_socket_pool_manager.h"
 #include "project_b/engine/buildflags/buildflags.h"
@@ -80,6 +81,18 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_BLINK_FEATURES));
   AppendToList(command_line, switches::kDisableFeatures,
                BUILDFLAG(PB_DISABLE_FEATURES));
+}
+
+// Network features Chrome sets in its own start-up, and content leaves to the app.
+void NetworkAsInChrome() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(switches::kProcessType)) {
+    return;
+  }
+  AppendToList(command_line, switches::kEnableFeatures,
+               net::features::kSplitCacheByNetworkIsolationKey.name);
+  AppendToList(command_line, switches::kEnableFeatures,
+               net::features::kPartitionConnectionsByNetworkIsolationKey.name);
 }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
@@ -193,6 +206,7 @@ content::ContentClient* MainDelegate::CreateContentClient() {
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
+  NetworkAsInChrome();
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   LetVideosFloat();
 #endif

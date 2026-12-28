@@ -542,6 +542,8 @@ void ContentBrowserClient::ConfigureNetworkContextParams(
       context, in_memory, relative_partition_path, network_context_params,
       cert_verifier_creation_params);
   network_context_params->enable_encrypted_cookies = false;
+  // As Chrome sets it.
+  network_context_params->split_auth_cache_by_network_anonymization_key = true;
   ProxyConfigs::Get()->AddTo(network_context_params);
   if (in_memory) {
     return;
