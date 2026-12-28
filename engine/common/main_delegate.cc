@@ -83,7 +83,8 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_FEATURES));
 }
 
-// Network features Chrome sets in its own start-up, and content leaves to the app.
+// Network features Chrome sets in its own start-up, and content leaves to the app. The third is for
+// the scripts kept compiled (ContentBrowserClient::GetGeneratedCodeCacheSettings).
 void NetworkAsInChrome() {
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   if (command_line->HasSwitch(switches::kProcessType)) {
@@ -93,6 +94,8 @@ void NetworkAsInChrome() {
                net::features::kSplitCacheByNetworkIsolationKey.name);
   AppendToList(command_line, switches::kEnableFeatures,
                net::features::kPartitionConnectionsByNetworkIsolationKey.name);
+  AppendToList(command_line, switches::kEnableFeatures,
+               net::features::kSplitCodeCacheByNetworkIsolationKey.name);
 }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)

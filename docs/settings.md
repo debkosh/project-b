@@ -156,7 +156,9 @@ the version on About's line, and Update ready while one is.
   each host with a setting has its settings under its name. Clear, a row's Clear data, and
   Clear all ask first and erase the site's storage and cache, or every site's, in every
   workspace: the engine's `EraseWorkspace` with the site named, a filter by registrable
-  domain, since cookies are kept by domain and no host's can go alone. The settings stay.
+  domain, since cookies are kept by domain and no host's can go alone. The cache goes whole in
+  each workspace, web files and compiled scripts, as what a site used can be another's file:
+  other sites fetch theirs again, once, and stay signed in (2026-12-29). The settings stay.
 
 ## Downloads
 

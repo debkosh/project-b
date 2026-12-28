@@ -18,6 +18,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/certificate_request_result_type.h"
 #include "content/public/browser/client_certificate_delegate.h"
+#include "content/public/browser/generated_code_cache_settings.h"
 #include "net/ssl/client_cert_identity.h"
 #include "net/ssl/ssl_cert_request_info.h"
 #include "net/ssl/ssl_info.h"
@@ -565,6 +566,15 @@ void ContentBrowserClient::ConfigureNetworkContextParams(
 std::vector<base::FilePath>
 ContentBrowserClient::GetNetworkContextsParentDirectory() {
   return {CopyDir()};
+}
+
+// A site's scripts are kept compiled, so a later visit doesn't compile them again: in the
+// partition's folder, chromium/Code Cache for the profile's own. Content keeps none for our own
+// pages, whose storage is in memory, and erases them with the HTTP cache. 0 leaves the size to
+// Chromium, which goes by the free space on the disk.
+content::GeneratedCodeCacheSettings
+ContentBrowserClient::GetGeneratedCodeCacheSettings(content::BrowserContext* context) {
+  return content::GeneratedCodeCacheSettings(true, 0, context->GetPath());
 }
 
 content::StoragePartitionConfig ContentBrowserClient::GetStoragePartitionConfigForSite(

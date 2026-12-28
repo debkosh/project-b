@@ -223,6 +223,8 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       cert_verifier::mojom::CertVerifierCreationParams*
           cert_verifier_creation_params) override;
   std::vector<base::FilePath> GetNetworkContextsParentDirectory() override;
+  content::GeneratedCodeCacheSettings GetGeneratedCodeCacheSettings(
+      content::BrowserContext* context) override;
   // A certificate error: Go says whether the request goes through, in our own terms
   // (docs/daily-driver.md).
   void AllowCertificateError(

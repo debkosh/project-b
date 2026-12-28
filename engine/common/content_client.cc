@@ -29,6 +29,9 @@ void ContentClient::AddAdditionalSchemes(Schemes* schemes) {
   schemes->service_worker_schemes.push_back(extensions::kExtensionScheme);
   schemes->cors_enabled_schemes.push_back(extensions::kExtensionScheme);
   schemes->csp_bypassing_schemes.push_back(extensions::kExtensionScheme);
+  // An extension's pages offer their scripts to keep compiled, as the renderer lets them; a page
+  // that offers one from a scheme not listed here is ended.
+  schemes->code_cache_schemes.push_back(extensions::kExtensionScheme);
 }
 #endif
 

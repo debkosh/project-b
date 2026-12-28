@@ -11,6 +11,7 @@
 #include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_writer.h"
 #include "base/values.h"
 #include "base/location.h"
@@ -36,6 +37,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/stop_find_action.h"
 #include "content/public/common/referrer.h"
+#include "services/network/public/mojom/clear_data_filter.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
 #include "project_b/engine/browser/choose_path.h"
 #include "project_b/engine/browser/desktop_site.h"
@@ -1550,6 +1553,16 @@ void Engine::Erase(const std::string& workspace,
   }
   if (!workspace.empty()) {
     filter->SetStoragePartitionConfig(WorkspacePartition(browser_context_, workspace));
+  }
+  // With sites named, the remover takes from the cache only files at their addresses, and none of
+  // the scripts kept compiled. What a site used can be another's file, so the workspace's cache
+  // goes whole: pages fetch their files again, once. Sign-ins and site storage aren't in it.
+  if (!erasure.sites.empty() && (erasure.kinds & PB_ERASE_CACHE)) {
+    content::StoragePartition* partition = PartitionFor(workspace);
+    partition->GetNetworkContext()->ClearHttpCache(base::Time(), base::Time::Max(), nullptr,
+                                                   base::DoNothing());
+    partition->ClearCodeCaches(base::Time(), base::Time::Max(), base::NullCallback(),
+                               base::DoNothing());
   }
   content::BrowsingDataRemover* remover =
       browser_context_->GetBrowsingDataRemover();
