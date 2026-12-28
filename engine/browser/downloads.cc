@@ -196,6 +196,12 @@ void Downloads::CheckDownloadAllowed(
 
 void Downloads::OnDownloadCreated(content::DownloadManager* manager,
                                   download::DownloadItem* item) {
+  // The package of an extension being added from the store is the installer's, which deletes
+  // it: no row in Downloads and, on a phone, no copy in the shared folder. Chrome's list
+  // leaves it out too.
+  if (item->GetDownloadSource() == download::DownloadSource::EXTENSION_INSTALLER) {
+    return;
+  }
   item->AddObserver(this);
 #if BUILDFLAG(IS_ANDROID)
   download::AutoResumptionHandler::Get()->OnDownloadStarted(item);

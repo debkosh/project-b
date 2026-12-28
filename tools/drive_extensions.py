@@ -409,6 +409,10 @@ def extension_checks():
         time.sleep(0.3)
     check("chrome.downloads.download saves the file under the name asked for, and answers its id in Downloads",
           bool(saved) and started.get("id") == saved[0]["id"] and os.path.isfile(saved[0].get("path", "")), (started, saved))
+    # The two packages the store's page installed above came before it, so they would be saved with it.
+    with open(os.path.join(profile, "downloads.json")) as f:
+        rows = [d["name"] for d in json.load(f)["downloads"]]
+    check("and the packages of the extensions added from the store have no row there", name in rows and not any(n.endswith(".crx") for n in rows), rows)
     for d in saved:
         try:
             os.remove(d["path"])

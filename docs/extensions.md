@@ -436,6 +436,9 @@ The same engine code, Go and Settings page as the desktop's. What differs:
   (`engine/android/java/dev/projectb/browser/ExtensionSheet.kt`). Its head has the extension's
   icon and name, so no popup passes for a screen of ours. It is as tall as its page asks for
   (`EnablePreferredSizeMode`), up to 85% of the window, and nothing behind it is dimmed.
+- **The package** of one being added stays out of Downloads, on every platform
+  (`Downloads::OnDownloadCreated`): as a file of the person's it was copied to the phone's
+  shared Downloads and left there.
 - **Chromium** builds `//extensions` for Android with `enable_desktop_android_extensions`, none
   of its files changed; our build script sets one of its own flags for `//extensions/common`
   alone ([chromium-upgrade.md](chromium-upgrade.md), "Our patches").
