@@ -8,6 +8,8 @@ ones. This page has what you need to start.
 - **Report what breaks.** [Open an issue](https://github.com/debkosh/project-b/issues/new/choose)
   with what you did, what happened, and your version (Settings, About). A site that looks or works
   wrong is worth reporting too: give its address.
+- **Found a security hole?** Please [report it privately](https://github.com/debkosh/project-b/security/advisories/new),
+  not in a public issue.
 - **Say what you miss.** Tell us what you were trying to do, more than how it should look.
 - **Try it on your setup.** Linux is a beta, and phones and keyboards differ more than we can test.
 - **Improve a shell, or write one.** A shell is a folder of web pages held only to its messages
