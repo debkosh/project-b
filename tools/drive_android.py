@@ -2075,6 +2075,106 @@ def back_key_chain():
     check("back on the last tab, with no history, closes it, and so the app", until(lambda: not in_front()) is not None)
 
 
+def in_workspace(name, path):
+    """Opens a page in a new tab of a workspace, from the Tabs page: its chip, then the field."""
+    press("Tabs")
+    tap(middle(see_named("shell", name)))
+    tap(middle(until(tabs_page_field, 10)))
+    until(keyboard_shown, 10)
+    type_in_tabs_field(BASE + path)
+    tap(middle(until(lambda: said("shell", "Visit in a new tab"), 10)))
+    asked(path)
+
+
+def our_pages_in_workspaces():
+    """Our own pages as tabs like any other (docs/windows.md), in both Mobile shells: Settings
+    opened in two workspaces is a tab in each; a workspace deleted from its own Settings leaves
+    the person in it, in the workspace left, and closes its website's tab; Settings' card dropped
+    on a website's makes a group of the two; and after a restart a group of website tabs is
+    back whole, with no Settings."""
+    kept = profile_json("workspaces.json")
+    cards = lambda: sorted(n.get("content-desc")[6:] for n in screen_parts().get("shell", ET.Element("x")).iter("node")
+                           if (n.get("content-desc") or "").startswith("Close "))
+
+    def grouped(other):
+        """Whether the shell shows a group of two, and Page A and other as the strip's tiles, the
+        one shown by its close. The group is named twice, by its card and by the strip."""
+        shown = {n.get("content-desc") or n.get("text") for n in screen_parts().get("shell", ET.Element("x")).iter("node")}
+        return "Group 2 tabs" in shown and all({"Go to " + t, "Close " + t} & shown for t in ("Page A", other))
+
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        work_listed("Main")
+        try:
+            launch()
+            go(BASE + "/a")
+            asked("/a")
+            menu("Settings")
+            until(lambda: settings_text(SETTINGS_LIST))
+            served.clear()
+            # Not /b, which the field completes to a /both… visited before.
+            in_workspace("Work", "/b?work")
+            menu("Settings")
+            until(lambda: settings_text(SETTINGS_LIST))
+            press("Tabs")
+            check(shell + ": Settings opened in Work is a tab there, beside its website's",
+                  until(lambda: cards() == ["Page B \U0001F642", "Settings"], 10) is True, cards())
+            tap(middle(see_named("shell", "Main")))
+            check(shell + ": and the one opened in Main is in Main still", until(lambda: cards() == ["Page A", "Settings"], 10) is True, cards())
+            tap(middle(see_named("shell", "Work")))
+            until(lambda: "Page B \U0001F642" in cards(), 10)
+            tap(middle(see("shell", text="Settings")))
+
+            settings_section("Workspaces", starts("New workspace"))
+            tap(middle(see_named("settings", "Actions for Work")))
+            tap(middle(see_named("settings", "Delete…")))
+            until(lambda: said("settings", "Delete Work?"), 10)
+            tap(middle(see_named("settings", "Delete")))
+            gone = until(lambda: named("settings", "Actions for Main") is not None and named("settings", "Actions for Work") is None, 10)
+            check(shell + ": Work deleted from its own Settings leaves the person in Settings", gone is True and find("shell", label="Close Settings") is not None)
+            shot("73-workspace-deleted-" + shell)
+            press("Tabs")
+            check(shell + ": both Settings are in Main then, and Work's website tab is closed",
+                  until(lambda: cards() == ["Page A", "Settings", "Settings"], 10) is True, cards())
+            tap(middle(see("shell", label="Close Settings")))
+            until(lambda: cards() == ["Page A", "Settings"], 10)
+
+            tap(middle(see_named("shell", "Grid")))
+            drag_card("Settings", "Page A")()
+            check(shell + ": Settings' card dropped on a website's makes a group of the two", until(lambda: grouped("Settings"), 10) is True, shown_words("shell")[:300])
+            shot("74-settings-in-a-group-" + shell)
+            launch()  # Forgets the session, for a group of website tabs alone.
+            go(BASE + "/a")
+            asked("/a")
+            menu("New Tab")
+            go(BASE + "/c")
+            asked("/c")
+            menu("Settings")
+            until(lambda: settings_text(SETTINGS_LIST))
+            press("Tabs")
+            tap(middle(see_named("shell", "Grid")))
+            drag_card("Page A", "Page C")()
+            until(lambda: grouped("Page C"), 10)
+            leave_app()
+            adb("shell", "am", "force-stop", PACKAGE)
+            until(lambda: PACKAGE + "_zygote" not in adb("shell", "ps", "-A", "-o", "NAME"))
+            start_app(["shell", "am", "start", "-W", "-n", PACKAGE + "/" + ACTIVITY, "--ez", "skip-welcome", "true"])
+            see("shell", timeout=60, label="Menu")
+            tabs = profile_json("session.json")["windows"][0]
+            press("Tabs")
+            check(shell + ": after a restart the group of two website tabs is back, and no Settings",
+                  until(lambda: grouped("Page C"), 15) is True and "Settings" not in cards()
+                  and sorted(host(t["url"]) + "/" + t["url"].rsplit("/", 1)[1] for t in tabs["tabs"] if t.get("group")) == sorted([host(BASE) + "/a", host(BASE) + "/c"]),
+                  (shown_words("shell")[:300], tabs))
+            shot("75-group-after-a-restart-" + shell)
+        except TimeoutError:
+            stopped_here("our_pages_in_workspaces", "our_pages_in_workspaces-" + shell)
+            raise
+        finally:
+            use_shell("")
+            workspaces_back(kept)
+
+
 def closing_stays_in_a_workspace():
     """Closing the tab shown goes to another of its workspace while there is one, whatever lies
     between them in the window's list, and to another workspace's only after its last. The list
@@ -2082,16 +2182,6 @@ def closing_stays_in_a_workspace():
     kept = profile_json("workspaces.json")
     work_listed("Main")
     card = lambda name: find("shell", label="Close " + name) is not None
-
-    def in_workspace(name, path):
-        """Opens a page in a new tab of a workspace, from the Tabs page: its chip, then the field."""
-        press("Tabs")
-        tap(middle(see_named("shell", name)))
-        tap(middle(until(tabs_page_field, 10)))
-        until(keyboard_shown, 10)
-        type_in_tabs_field(BASE + path)
-        tap(middle(until(lambda: said("shell", "Visit in a new tab"), 10)))
-        asked(path)
 
     def close_card(name):
         # The switcher stays open after a close.
@@ -10426,7 +10516,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
