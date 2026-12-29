@@ -218,7 +218,9 @@ def open_extension_settings(app):
         menu_click(app, ".pbx-manage")
     else:
         app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'run', 'text': 'app.extensions'}))}]),1)")
-    settings_wait(app, "!!document.querySelector('#pbx-installed')", 30)
+    # Its tab may have been behind another, with its page there all along: a press before it is
+    # the one shown lands on the page in front.
+    settings_wait(app, "document.visibilityState==='visible'&&!!document.querySelector('#pbx-installed')", 30)
 
 
 def close_settings(app):
@@ -1505,7 +1507,7 @@ chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({{ url: 'page.ht
             f.write("<!doctype html><title>Asking</title><script src=page.js></script>")
         with open(os.path.join(folder, "page.js"), "w") as f:
             f.write(asks + f"""(async () => {{
-  document.documentElement.dataset.pbLocal = JSON.stringify({{ page: await both('{name}-page'), worker: await chrome.runtime.sendMessage('go') }});
+  document.documentElement.dataset.pbLocal = JSON.stringify({{ from: '{name}', page: await both('{name}-page'), worker: await chrome.runtime.sendMessage('go') }});
 }})();
 """)
         return folder
@@ -1517,7 +1519,8 @@ chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({{ url: 'page.ht
         open_extension_settings(app)
         app.cmd("choose", extension(name, hosts))
         settings_click(app, ".pbx-heading .text-button")
-        app.wait("location.protocol==='chrome-extension:'&&!!document.documentElement.dataset.pbLocal", 40, page=True)
+        # Its own answers: the tab in front may still be the extension's before it.
+        app.wait(f"location.protocol==='chrome-extension:'&&JSON.parse(document.documentElement.dataset.pbLocal||'{{}}').from==='{name}'", 40, page=True)
         return json.loads(app.js("document.documentElement.dataset.pbLocal", page=True))
 
     got = answers("allowed", ["http://127.0.0.1/*"])
