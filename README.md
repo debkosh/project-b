@@ -35,7 +35,7 @@ core, with a stand-in for the renderer. Nothing to install.
 - **Android** (10 or newer, arm64): [download the APK](https://github.com/debkosh/project-b/releases/latest/download/Project-B.apk),
   and allow your browser or file manager to install apps when Android asks.
 - **Linux** (arm64, a beta): [install the Flatpak](https://projectb.debkosh.com/project-b.flatpakref).
-  It's at 0.3.17 for now, older than the other two.
+  It doesn't have extensions yet, and it can come out a little later than the other two.
 
 <details>
 <summary>More on the Mac's first launch, and on Linux</summary>
