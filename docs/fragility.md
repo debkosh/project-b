@@ -3894,3 +3894,20 @@ the item's partition list before and after the update.
 - **Why it was missed:** the app tries https first by itself, so a page typed or pressed went there
   anyway, and only what a page loads showed it.
 - **Guard:** `tools/drive_first_app.py httpslist`, clearing too.
+
+## A download on the Mac had no mark, 2026-12-28
+
+- **Seen:** by reading the code, then on a clean Mac: macOS's check of a program from the internet
+  goes by a mark the browser puts on the file, and ours put none. Up to 0.3.22.
+- **Cause:** content asks the app for the service that marks a file, and we gave it none. Given
+  Chromium's own, the file still had no mark: it adds its details to one macOS makes only for an
+  app whose Info.plist asks for it, and that takes in every file the app writes.
+- **Seam:** `GetQuarantineConnectionCallback` returns nothing by default, and a download goes on.
+- **Fix:** Chromium's service, with the mark set first and on downloads alone, videos the app puts
+  together among them (`engine/browser/downloads_mac.mm`, 869899b9f). The service's reply is
+  wrapped, as an app that quits just then drops it: on a build made to wait there it crashed 5
+  times of 5 without that, and none with it.
+- **Why it was missed:** a download opens with no mark too, only without macOS's check, and no
+  test looked at the file.
+- **Guard:** `tools/drive_first_app.py mark`. The quit has no check of its own: it needs a build
+  that waits.
