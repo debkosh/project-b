@@ -173,7 +173,7 @@ import { hostName } from '@/names.js';
           {#if soundOf(tab)}
             <button class="sound" aria-label="{tab.muted ? 'Unmute' : 'Mute'} {tabLabel(tab)}" onclick={(e) => { e.stopPropagation(); toggleMute(tab); }}><i><Icon name={soundOf(tab)} size={18} /></i></button>
           {/if}
-          {#if !listed || !soundOf(tab)}<span class="host">{tab.url ? host(tab.url) : listed ? '' : 'New tab'}</span>{/if}
+          {#if !listed || !soundOf(tab)}<span class="host">{tab.document ? 'File' : tab.url ? host(tab.url) : listed ? '' : 'New tab'}</span>{/if}
         </div>
       {:else}
         {@const g = item.group}

@@ -25,6 +25,8 @@
     extensions: 'M19.5 11H18V7.5A1.5 1.5 0 0 0 16.5 6H13V4.5a2 2 0 0 0-4 0V6H5.5A1.5 1.5 0 0 0 4 7.5V11h1.5a2 2 0 0 1 0 4H4v3.5A1.5 1.5 0 0 0 5.5 20H9v-1.5a2 2 0 0 1 4 0V20h3.5a1.5 1.5 0 0 0 1.5-1.5V15h1.5a2 2 0 0 0 0-4z',
     chevron: 'M10 7l5 5-5 5',
     group: 'M5 5h14v14H5zM12 9v6M9 12h6',
+    // A document handed to another app.
+    external: 'M10 6H5v13h13v-5M13 5h6v6M19 5l-8 8',
     update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     copy: 'M9 9h10v10H9zM5 15V5h10',

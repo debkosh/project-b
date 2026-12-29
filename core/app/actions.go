@@ -42,7 +42,7 @@ func (a *App) registerActions(e engine.Engine) {
 		t := a.Tabs.Active()
 		a.bookmarkPage(e, a.Tabs.Front(), t.Title, t.URL)
 	})
-	bookmark.Enabled = func() bool { return a.Tabs.Active().URL != "" && !a.inApp() }
+	bookmark.Enabled = func() bool { return a.Tabs.Active().URL != "" && !a.inApp() && !a.Tabs.Active().Document }
 	add("profile.picker", "Profiles…", func() { relaunch.Copy("--root="+a.profiles.Root(), "--picker") })
 
 	add("tab.new", "New Tab", func() { a.Shell.Interaction(a.Tabs.Front(), "tab.new", func() { a.Tabs.Create(a.Tabs.Front()) }) })
@@ -50,8 +50,12 @@ func (a *App) registerActions(e engine.Engine) {
 	// about those is off while it is in front (docs/web-apps.md).
 	browsing := func() bool { return !a.inApp() }
 	add("address.focus", "Open Location…", func() { a.Shell.FocusAddressBar(a.Tabs.Front()) }).Enabled = browsing
-	printing := add("page.print", "Print…", func() { e.Print(a.Tabs.ActiveID()) })
+	printing := add("page.print", "Print…", func() { a.print(e, a.Tabs.ActiveID()) })
 	printing.Enabled = func() bool { return a.Tabs.Active().URL != "" }
+	// A document's own (docs/documents.md), on no other tab.
+	reading := func() bool { return a.Tabs.Active().Document }
+	add("document.save", "Save a Copy", func() { a.saveDocument(a.Tabs.ActiveID()) }).Absent = func() bool { return !reading() }
+	add("document.openOutside", "Open in Another App", func() { a.openDocumentOutside(a.Tabs.ActiveID()) }).Absent = func() bool { return !reading() }
 	// Install Recipes… on a page that offers itself as an app, or Open Recipes once it is
 	// one; no menu has it on any other page (docs/web-apps.md).
 	install := add("app.install", "Install This Site…", a.WebApps.run)
@@ -97,6 +101,9 @@ func (a *App) registerActions(e engine.Engine) {
 	source := add("dev.viewSource", "View Source", func() { a.Tabs.OpenFor(a.Tabs.ActiveID(), e.ViewSourceURL(a.Tabs.Active().URL)) })
 	// A page's source is already its own: there is no source of it to view.
 	source.Enabled = func() bool {
+		if a.Tabs.Active().Document {
+			return false
+		}
 		u := a.Tabs.Active().URL
 		return u != "" && !strings.HasPrefix(u, "view-source:")
 	}
@@ -104,7 +111,7 @@ func (a *App) registerActions(e engine.Engine) {
 	// Chromium's own, in a tab beside the one they are for, for sites alone: a page of
 	// ours can do more than a site, and isn't for looking into (docs/devtools.md).
 	tools := add("dev.tools", "Developer Tools", func() { a.openTools(a.Tabs.ActiveID()) })
-	tools.Enabled = func() bool { t := a.Tabs.Active(); return t.URL != "" && t.Page == "" }
+	tools.Enabled = func() bool { t := a.Tabs.Active(); return t.URL != "" && t.Web() }
 	tools.Absent = func() bool { return a.Commands.Platform() != commands.Mac }
 
 	// F6 moves between the shell and the active tab's page, whichever had the keyboard.

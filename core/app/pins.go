@@ -142,7 +142,7 @@ func (a *App) movePin(pin string, workspace *string, folder, before string) erro
 
 // pinnable says whether a tab can be pinned: a web tab with an address, not pinned yet. A
 // pin is a saved place, which one of our tabs and a new tab aren't.
-func pinnable(t tabs.Tab) bool { return t.Page == "" && t.Pin == "" && t.URL != "" }
+func pinnable(t tabs.Tab) bool { return t.Web() && t.Pin == "" && t.URL != "" }
 
 // pinTab pins a tab: a new pin from its address, title and icon, after its workspace's
 // others, with the tab open for it. It returns the pin's id, "" for a tab it can't pin.

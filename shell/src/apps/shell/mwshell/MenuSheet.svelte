@@ -39,7 +39,10 @@
   const placed = new Set(['app.settings', 'find.open', 'history.show', 'bookmarks.show', 'downloads.show', 'page.print']);
   // A check that can't apply here isn't shown, as Chrome hides Desktop site on its own pages.
   const lifted = $derived((go.menu || []).filter((item) => item.action && !item.items && !placed.has(item.action) && !(item.checkable && !item.enabled)));
-  const liftedIcons = { 'page.print': 'print', 'page.desktopSite': 'desktop', 'app.install': 'home', 'scan.code': 'qr' };
+  const liftedIcons = { 'page.print': 'print', 'page.desktopSite': 'desktop', 'app.install': 'home', 'scan.code': 'qr', 'document.save': 'download', 'document.openOutside': 'external' };
+  // The menu bar's names in this sheet's own capitals.
+  const liftedNames = { 'document.save': 'Save a copy', 'document.openOutside': 'Open in another app' };
+  const liftedName = (item) => liftedNames[item.action] || item.title;
   // An action's item in the tree, wherever it is, for whether it can run now.
   function find(items, action) {
     for (const item of items || []) {
@@ -136,9 +139,9 @@
     </div>
     <div class="rows" role="menu" aria-label="Page">
       {#each lifted as item (item.action)}
-        <button class="row" role={item.checkable ? 'menuitemcheckbox' : 'menuitem'} aria-label={item.title} aria-checked={item.checkable ? String(!!item.checked) : undefined} disabled={!item.enabled} onclick={() => run(item.action)}>
+        <button class="row" role={item.checkable ? 'menuitemcheckbox' : 'menuitem'} aria-label={liftedName(item)} aria-checked={item.checkable ? String(!!item.checked) : undefined} disabled={!item.enabled} onclick={() => run(item.action)}>
           {#if liftedIcons[item.action]}<Icon name={liftedIcons[item.action]} />{:else}<span class="blank"></span>{/if}
-          <span class="name">{item.title}</span>
+          <span class="name">{liftedName(item)}</span>
           {#if item.checked}<Icon name="check" />{/if}
         </button>
       {/each}

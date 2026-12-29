@@ -94,6 +94,14 @@
           "shell": "top"
         },
         {
+          "action": "document.save",
+          "shell": "top"
+        },
+        {
+          "action": "document.openOutside",
+          "shell": "top"
+        },
+        {
           "action": "page.print",
           "shell": "top"
         }

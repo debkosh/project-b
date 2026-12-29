@@ -67,6 +67,7 @@ const (
 	FrameStarting     Event = 96
 	UnsavedAnswered   Event = 97
 	MemoryRead        Event = 98
+	DocumentMessage   Event = 99
 )
 
 var names = map[Event]string{
@@ -107,6 +108,7 @@ var names = map[Event]string{
 	FrameStarting:          "engine.FrameStarting",
 	UnsavedAnswered:        "engine.UnsavedAnswered",
 	MemoryRead:             "engine.MemoryRead",
+	DocumentMessage:        "engine.DocumentMessage",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -206,6 +208,9 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.DesktopSite(engine.TabID(r.int()), r.bool())
 	case TabSound:
 		l.TabSound(engine.TabID(r.int()), engine.Sound{Audible: r.bool(), Muted: r.bool(), Floating: r.bool()})
+	case DocumentMessage:
+		tab, binary := engine.TabID(r.int()), r.bool()
+		l.DocumentMessage(tab, []byte(r.str()), binary, r.int())
 	case UnsavedAnswered:
 		l.UnsavedAnswered(engine.TabID(r.int()), r.bool())
 	case MemoryRead:

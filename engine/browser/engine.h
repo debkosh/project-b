@@ -175,6 +175,8 @@ class Engine {
   // Makes a hidden tab of ours, in our pages' context: in no workspace, and one of ours for
   // its life.
   PageTab* CreateInternalTab();
+  PageTab* CreateDocumentTab(std::string page);
+  void SendToDocument(int64_t tab, const char* data, size_t length, bool binary);
   // Takes a WebContents content made for a page's window.open or link, or for an
   // extension's page, and makes it a hidden tab, in the workspace content made it in.
   PageTab* AdoptTab(std::unique_ptr<content::WebContents> contents);
@@ -237,7 +239,7 @@ class Engine {
   // A tab's page, or null for an id that isn't a tab's.
   content::WebContents* Contents(int64_t tab) const;
   // A web tab's page, or null for an id that isn't a web tab's: what an extension may
-  // reach by a tab's id. Our own tabs are out of its reach.
+  // reach by a tab's id. Our own tabs and documents are out of its reach.
   content::WebContents* WebTabContents(int64_t tab) const;
 
  private:

@@ -26,6 +26,12 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       content::BrowserContext* browser_context,
       const GURL& site) override;
 
+  // A document's viewer, in its own tab (documents.h).
+  mojo::PendingRemote<network::mojom::URLLoaderFactory>
+  CreateNonNetworkNavigationURLLoaderFactory(
+      const std::string& scheme,
+      content::FrameTreeNodeId frame_tree_node_id) override;
+
   // Empty binders for the interfaces Chrome binds that pages ask for with no feature to
   // turn off, so a page that asks keeps its renderer: app badges, and view-source's line
   // wrap box. Their calls go nowhere.
@@ -115,6 +121,9 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       content::RenderFrameHost* render_frame_host) override;
 #endif
   void CreateThrottlesForNavigation(
+      content::NavigationThrottleRegistry& registry) override;
+  // about:blank and the like, which load nothing, are asked about here alone.
+  void CreateThrottlesForCommitWithoutUrlLoader(
       content::NavigationThrottleRegistry& registry) override;
   // A tab's top-level http navigation Go answered PB_NAVIGATION_UPGRADE is tried over https
   // first (https_first.h).

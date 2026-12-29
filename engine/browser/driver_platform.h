@@ -41,8 +41,9 @@ void StartReading(const std::string& path,
 
 // Who would get a mouse event here: shell, page, popup, container, frame, or a native part.
 std::string Hit(Window* window, double x, double y);
-// Sends one mouse event, as the OS would, and says who got it, as Hit does.
-std::string SendMouse(Window* window, Mouse kind, double x, double y, int clicks);
+// Sends one mouse event, as the OS would, and says who got it, as Hit does. With cmd, the app's
+// own modifier is held.
+std::string SendMouse(Window* window, Mouse kind, double x, double y, int clicks, bool cmd = false);
 // What a press here does to the window: "moves" when the app moves the window from it,
 // "titlebar" when the OS does, otherwise who gets it.
 std::string Press(Window* window, double x, double y);

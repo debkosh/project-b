@@ -104,6 +104,9 @@ type Tab struct {
 	Translate *Translation `json:"translate,omitempty"`
 	// Group is the id of the tab group it is in, "" for none (groups.go).
 	Group string `json:"group,omitempty"`
+	// Document says it shows a file in a sealed viewer (docs/documents.md): URL is the file's
+	// address, and Title its name, whatever the page says.
+	Document bool `json:"document,omitempty"`
 	// Pin is the id of the pin the tab is open for, "" for none (package pins). A window
 	// has one tab for a pin at most, and its pinned tabs come first in its order, in the
 	// pins' order. A pinned tab is in no group.
@@ -221,7 +224,11 @@ type Manager struct {
 	onFinished []func(Tab)
 	onTitle    []func(Tab)
 	onDetails  func(engine.TabID, string)
-	onHTTP3Off func(url string)
+	// onDocument and onDocumentCopy are OnDocument's and OnDocumentCopy's.
+	onDocument     func(engine.TabID)
+	onDocumentCopy func(Tab)
+	askDocument    func(tab engine.TabID, reload bool, do func()) bool
+	onHTTP3Off     func(url string)
 	// onDateSettings opens the OS's date and time settings, nil where there are none to open.
 	onDateSettings func()
 	onList         []func()
@@ -301,6 +308,12 @@ func (m *Manager) Unasked(f func()) {
 
 // loadURL loads u in tab id, typed while Typed runs, from another app while FromApp runs.
 func (m *Manager) loadURL(id engine.TabID, u string) {
+	// A document's tab goes nowhere, and may hold what a person filled in: an address asked for
+	// there opens beside it.
+	if t := m.tabs[id]; t != nil && t.Document {
+		m.OpenBeside(id, u)
+		return
+	}
 	if m.Blank(id) && !m.unasked {
 		defer func() {
 			for _, f := range m.onFilled {
@@ -358,7 +371,8 @@ type window struct {
 // New returns a manager with no windows, on the profile's workspaces and pins.
 func New(eng engine.Engine, w Workspaces, p Pins) *Manager {
 	o := own{Engine: eng, issued: map[engine.TabID]string{}}
-	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]string{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}, forward: map[engine.TabID]bool{}}
+	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]string{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}, forward: map[engine.TabID]bool{},
+		askDocument: func(engine.TabID, bool, func()) bool { return false }}
 }
 
 // defaultEngine is the engine a manager searches with until SetSearch says another.
@@ -898,6 +912,13 @@ func (m *Manager) AskToClose(id engine.TabID, recent bool) {
 		return
 	}
 	delete(m.forward, id)
+	if m.tabs[id].Document {
+		m.asked[id] = recent
+		if !m.askDocument(id, false, func() { m.HandleCloseRequested(id) }) {
+			m.HandleCloseRequested(id)
+		}
+		return
+	}
 	if m.eng.AskToCloseTab(id) {
 		m.asked[id] = recent
 		return
@@ -1183,7 +1204,7 @@ func (m *Manager) Navigate(w engine.WindowID, text string) {
 		return
 	}
 	if t := m.tabs[id]; t != nil && t.URL == u {
-		m.eng.Reload(id)
+		m.reload(t)
 		return
 	}
 	// An http address typed in full loads over http as typed, its host allowed in the tab's
@@ -1225,17 +1246,52 @@ func (m *Manager) GoToHistory(id engine.TabID, index int) {
 
 // Reload reloads the active tab.
 func (m *Manager) Reload() {
-	id := m.reloads(m.ActiveID())
-	if t := m.tabs[id]; t != nil && t.URL != "" {
-		m.eng.Reload(id)
+	if t := m.tabs[m.reloads(m.ActiveID())]; t != nil && t.URL != "" {
+		m.reload(t)
 	}
 }
 
+// reload loads tab t's page again. A document's page is loaded afresh, as nothing in its tab
+// moves by itself.
+func (m *Manager) reload(t *Tab) {
+	if t.Document {
+		again := func() { m.loadDocument(t) }
+		if t.Crashed || !m.askDocument(t.ID, true, again) {
+			again()
+		}
+		return
+	}
+	m.eng.Reload(t.ID)
+}
+
+// loadDocument loads the viewer in a document's tab, the one navigation it gets.
+func (m *Manager) loadDocument(t *Tab) {
+	if m.onDocument != nil {
+		m.onDocument(t.ID)
+	}
+	t.started, t.typed = 0, 0
+	t.blank, t.Asleep = false, false
+	m.eng.LoadURL(t.ID, t.URL)
+}
+
+// OnDocument hears that a document's tab loads its page, at first and at each reload.
+func (m *Manager) OnDocument(f func(engine.TabID)) { m.onDocument = f }
+
+// AskDocument asks the person before a document's tab closes, or with reload loads afresh, and says whether
+// it did: do runs then once they say yes, and otherwise nothing was to ask.
+func (m *Manager) AskDocument(ask func(tab engine.TabID, reload bool, do func()) bool) {
+	m.askDocument = ask
+}
+
+// OnDocumentCopy opens a document's file again, for Duplicate.
+func (m *Manager) OnDocumentCopy(f func(Tab)) { m.onDocumentCopy = f }
+
 // ReloadBypassingCache reloads the active tab without the cache.
 func (m *Manager) ReloadBypassingCache() {
-	id := m.reloads(m.ActiveID())
-	if t := m.tabs[id]; t != nil && t.URL != "" {
-		m.eng.ReloadBypassingCache(id)
+	if t := m.tabs[m.reloads(m.ActiveID())]; t != nil && t.Document {
+		m.reload(t)
+	} else if t != nil && t.URL != "" {
+		m.eng.ReloadBypassingCache(t.ID)
 	}
 }
 
@@ -1251,6 +1307,12 @@ func (m *Manager) Stop() {
 func (m *Manager) Duplicate() {
 	t := m.tabs[m.ActiveID()]
 	if t == nil {
+		return
+	}
+	if t.Document {
+		if m.onDocumentCopy != nil {
+			m.onDocumentCopy(*t)
+		}
 		return
 	}
 	var id engine.TabID
@@ -1339,6 +1401,26 @@ func (m *Manager) OpenFrom(opener engine.TabID, u, workspace string, foreground 
 // tab and after from. No page there opened it, so it goes by none's rules (openerURL).
 func (m *Manager) OpenIntoWorkspace(from engine.TabID, u, workspace string) engine.TabID {
 	return m.open(0, from, u, workspace, false)
+}
+
+// Web says whether a tab shows the web, or nothing yet: not a page of ours, nor a document.
+func (t Tab) Web() bool { return t.Page == "" && !t.Document }
+
+// OpenDocument puts a document's tab the engine just made beside the active tab, shows it and loads
+// it. address is the file's, and name what the tab is called.
+func (m *Manager) OpenDocument(id engine.TabID, address, name string) {
+	w := m.taking(m.Front(), true)
+	workspace, active := m.NewTabWorkspace(w), m.ActiveIn(w)
+	t := m.add(id, w)
+	t.Document, t.URL, t.Title, t.Workspace = true, address, name, workspace
+	if active != 0 {
+		m.beside(id, active)
+		if g := m.tabs[active].Group; g != "" {
+			m.join(id, g, active)
+		}
+	}
+	m.Activate(id)
+	m.loadDocument(t)
 }
 
 // OpenBeside opens a URL one of our tabs asked for, which isn't one of our pages, as a web tab
@@ -1468,13 +1550,14 @@ func (m *Manager) Get(id engine.TabID) (Tab, bool) {
 // ReloadTab reloads one tab, with or without the cache.
 func (m *Manager) ReloadTab(id engine.TabID, bypassCache bool) {
 	id = m.reloads(id)
-	if m.tabs[id] == nil {
+	t := m.tabs[id]
+	if t == nil {
 		return
 	}
-	if bypassCache {
+	if bypassCache && !t.Document {
 		m.eng.ReloadBypassingCache(id)
 	} else {
-		m.eng.Reload(id)
+		m.reload(t)
 	}
 }
 
@@ -1647,6 +1730,16 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 		t.typed = nav
 	} else if t.typed != nav {
 		t.typed = 0
+	}
+	// A document's viewer loads once for each time it is asked to, and its page goes nowhere.
+	if t.Document {
+		if u != t.URL || t.started != 0 {
+			return engine.NavigationBlock
+		}
+		t.started = nav
+		t.Error, t.ErrorCode, t.Crashed, t.Progress = "", "", false, 0
+		m.changed(t)
+		return engine.NavigationProceed
 	}
 	ours, _ := m.eng.OurPage(u)
 	switch page := m.PageOf(u); {

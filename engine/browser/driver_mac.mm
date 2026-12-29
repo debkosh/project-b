@@ -260,7 +260,7 @@ std::string Hit(Window* window, double x, double y) {
 // a native area (the frame, a window button) is reported and left alone, because
 // AppKit's own handling of it would start a tracking loop that never ends without a
 // display.
-std::string SendMouse(Window* w, Mouse kind_of_event, double x, double y, int clicks) {
+std::string SendMouse(Window* w, Mouse kind_of_event, double x, double y, int clicks, bool cmd) {
   const NSEventType type =
       kind_of_event == Mouse::kMove        ? NSEventTypeMouseMoved
       : kind_of_event == Mouse::kDown      ? NSEventTypeLeftMouseDown
@@ -273,7 +273,7 @@ std::string SendMouse(Window* w, Mouse kind_of_event, double x, double y, int cl
   NSPoint p = NSMakePoint(x, content.bounds.size.height - y);
   NSEvent* event = [NSEvent mouseEventWithType:type
                                       location:p
-                                 modifierFlags:0
+                                 modifierFlags:cmd ? NSEventModifierFlagCommand : 0
                                      timestamp:Now()
                                   windowNumber:window.windowNumber
                                        context:nil

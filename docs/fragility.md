@@ -3560,7 +3560,8 @@ the item's partition list before and after the update.
   which loads anything; the driver opened only a text file. No one opened a PDF in the real app.
 - **Seam:** Go and engine: a list of what the engine can do, kept apart from the engine.
 - **Fix:** PDFs are off the list, so Open hands one to the system's app, as any document.
-- **Guard:** drive_android.py downloads: Open on a PDF goes to another app, with no second copy.
+- **Guard:** since PDFs open in a tab here (docs/documents.md), drive_android.py documents: Open leaves one
+  copy in the phone's Downloads.
 
 ## A folder uploaded on Android lost its names and its order, 2026-12-25
 
@@ -3847,6 +3848,46 @@ the item's partition list before and after the update.
 - **Why it was missed:** the design of splits took one with our page in it as rare, and no test
   restarted with one.
 - **Guard:** `TestOurPagesInGroupsAndSplitsLoseNoWebTabOverARestart`.
+
+## On a phone, Save a Copy of a document saved nothing, 2026-12-29
+
+- **Seen:** by hand on an Android 10 emulator. Save a Copy in the menu did nothing and said nothing;
+  the log had `mkdir /data/local/tmp/…: permission denied`.
+- **Cause:** the copy was first written in the system's temporary folder, to be copied from there
+  into Downloads. On Android Go's name for that folder is one no app may write in.
+- **Seam:** a path every desktop has, taken for one a phone has too.
+- **Fix:** no temporary file: `Downloads.KeepAs` writes what the viewer gave straight into the folder.
+  A copy that still can't be saved now says "Couldn't save a copy", and why. The native Mobile
+  layout, whose menu is its own, had no Save a copy at all and Print greyed out: both are there now.
+- **Why it was missed:** the test and the Mac's driver save where the folder is there, and the phone's
+  driver never pressed Save a Copy.
+- **Guard:** `TestAFilledInPDFAsksBeforeItGoes`, with no temporary folder, and `drive_android documents`, which saves a
+  copy in both Mobile shells and compares its size.
+
+## On a phone, a document's tab showed content:// and lost a typed address, 2026-12-29
+
+- **Seen:** by the driver's first run on Android 16. The bar of a PDF's tab read
+  `content://media/external/downloads/…`, and an address typed there ended in "Can't reach".
+- **Cause:** a phone's download is a shared copy whose address is `content://`, and the bar shows a
+  tab's address. A document's tab goes nowhere by design, and an address typed in it was still sent
+  to it.
+- **Seam:** `Tab.URL` was a web address to every shell; a document's is only where its file is.
+- **Fix:** the bar and the tab cards show the file's name, or say File, for `tab.document`. `loadURL`
+  opens an address asked for in a document's tab in a web tab beside it.
+- **Why it was missed:** the feature was built and driven on the Mac first, where the address is the
+  file's own path, and its checks tried every way for the page to leave the tab and none for the person.
+- **Guard:** `TestAnAddressTypedInAPDFsTabOpensBeside`, and the `documents` parts of `drive_android`
+  and `drive_first_app`.
+
+## A PDF printed a blank sheet after every page, 2026-12-29
+
+- **Seen:** in macOS's print panel on a test Mac: a file of four A4 pages said "All 8 Pages". Letter pages were right.
+- **Cause:** the viewer prints pictures of its pages, each on paper of its own size and as wide as it. A4's size
+  isn't whole in dots, so the picture came out a hair taller than the sheet and ran on to a second.
+- **Seam:** the viewer counts in points, Chromium's paper in whole dots.
+- **Fix:** each picture is a point shorter than its sheet.
+- **Why it was missed:** the viewer's check looked at what was laid out for paper and never printed it.
+- **Guard:** the viewer's check prints four files, A4 and Letter, and counts the sheets.
 
 ## An extension's popup opened empty, 2026-12-29
 

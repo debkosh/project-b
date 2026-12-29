@@ -311,6 +311,10 @@ void Run(const std::string& line) {
     driver::SendMouse(TheWindow(), driver::Mouse::kMove, number(2), number(3), 0);
     driver::SendMouse(TheWindow(), driver::Mouse::kDown, number(2), number(3), 1);
     Reply(id, driver::SendMouse(TheWindow(), driver::Mouse::kUp, number(2), number(3), 1));
+  } else if (cmd == "cmdclick") {
+    driver::SendMouse(TheWindow(), driver::Mouse::kMove, number(2), number(3), 0, true);
+    driver::SendMouse(TheWindow(), driver::Mouse::kDown, number(2), number(3), 1, true);
+    Reply(id, driver::SendMouse(TheWindow(), driver::Mouse::kUp, number(2), number(3), 1, true));
   } else if (cmd == "rightclick") {
     driver::SendMouse(TheWindow(), driver::Mouse::kMove, number(2), number(3), 0);
     driver::SendMouse(TheWindow(), driver::Mouse::kRightDown, number(2), number(3), 1);

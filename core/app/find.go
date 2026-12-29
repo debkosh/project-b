@@ -68,11 +68,19 @@ func (f *pageFinds) search(tf *tabFind, forward, next bool) {
 	tf.request = f.request
 	if tf.Text == "" {
 		tf.Matches, tf.Active = 0, 0
-		f.e.StopFinding(tf.Tab)
+		f.stop(tf.Tab)
 		f.send(f.a.Tabs.WindowOf(tf.Tab))
 		return
 	}
 	f.last = tf.Text
+	if f.a.Documents.Is(tf.Tab) {
+		step := 0
+		if next {
+			step = map[bool]int{true: 1, false: -1}[forward]
+		}
+		f.a.Documents.Find(tf.Tab, tf.request, tf.Text, step)
+		return
+	}
 	f.e.Find(tf.Tab, tf.request, tf.Text, forward, next)
 }
 
@@ -107,8 +115,19 @@ func (f *pageFinds) step(w engine.WindowID, forward bool) {
 
 func (f *pageFinds) closeTab(tab engine.TabID) {
 	delete(f.byTab, tab)
-	f.e.StopFinding(tab)
+	f.stop(tab)
 	f.send(f.a.Tabs.WindowOf(tab))
+}
+
+// stop takes the marks off a tab's page: a document's page looks for its own words, as the engine sees only
+// those of the pages in view.
+func (f *pageFinds) stop(tab engine.TabID) {
+	if f.a.Documents.Is(tab) {
+		f.request++
+		f.a.Documents.Find(tab, f.request, "", 0)
+		return
+	}
+	f.e.StopFinding(tab)
 }
 
 func (f *pageFinds) reply(tab engine.TabID, request, matches, active int) {

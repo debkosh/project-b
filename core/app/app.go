@@ -15,6 +15,7 @@ import (
 	"projectb/bookmarks"
 	"projectb/commands"
 	"projectb/crash"
+	"projectb/documents"
 	"projectb/downloads"
 	"projectb/engine"
 	"projectb/fetch"
@@ -195,6 +196,7 @@ type App struct {
 	// ShellData is what each shell saves for the whole profile, beside its prefs.
 	ShellData *shelldata.Manager
 	// Downloads is the profile's downloads.
+	Documents *documents.Manager
 	Downloads *downloads.Manager
 	// Fetches fetches addresses into files as a page would (docs/video-streams.md).
 	Fetches *fetch.Manager
@@ -363,6 +365,7 @@ func Start(e engine.Engine, cfg Config) *App {
 		a.Window.Request(a.Tabs.Front(), engine.WindowFront)
 		a.Tabs.Open(address)
 	})
+	a.Downloads.OpenDocument(a.openDocument)
 	a.Downloads.Load()
 	a.Tabs = tabs.New(e, a.Workspaces, a.Pins)
 	a.Tabs.SetPhone(func() bool { return a.shells != nil && shells.Phone(a.shells.InUse()) })
@@ -374,6 +377,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Flags = flags.New(cfg.ProfileDir)
 	a.Flags.Given(cfg.Switches)
 	a.Window = window.New(e, shells.Page(a.shells.InUse()), a.Prefs.FrameColor(), themeOf(a.Prefs.Theme()), a.Tabs.Front)
+	a.startDocuments(e)
 	a.Tabs.OnFrontChanged(a.Window.HandleFrontChanged)
 	a.Tabs.OnMoved(a.Window.HandleTabMoved)
 	a.sayStart(cfg.ProfileDir)
@@ -429,7 +433,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Shell.AddPart(a.shellDataPart())
 	a.menus = newContextMenus(a, e)
 	a.Shell.AddPart(a.downloadsShellPart(e))
-	a.dialogs = &pageDialogs{a: a, e: e, list: []pageDialog{}}
+	a.dialogs = &pageDialogs{a: a, e: e, list: []pageDialog{}, asked: map[engine.DialogID]func(bool){}}
 	a.dialogs.passkeys = &passkeyCards{p: a.dialogs, waiting: map[engine.DialogID]pageDialog{}, own: map[engine.DialogID]*ownPasskey{}}
 	a.Shell.AddPart(a.dialogs.shellPart())
 	a.Tabs.OnClosed(a.dialogs.tabClosed)
@@ -519,7 +523,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	// History is the web's: our own tabs record nothing.
 	a.Tabs.OnNavigationFinished(func(t tabs.Tab) {
 		switch {
-		case t.Page != "":
+		case !t.Web():
 		case t.Typed:
 			a.History.AddTypedVisit(t.URL, t.Title)
 		default:
@@ -527,7 +531,7 @@ func Start(e engine.Engine, cfg Config) *App {
 		}
 	})
 	a.Tabs.OnTitleChanged(func(t tabs.Tab) {
-		if t.Page == "" {
+		if t.Web() {
 			a.History.UpdateTitle(t.URL, t.Title)
 		}
 		if t.Pin != "" && t.Error == "" {
@@ -1062,6 +1066,11 @@ func (a *App) noWindow() bool { return a.Tabs.Front() == 0 }
 func (a *App) MenuList(name string) engine.Menu { return a.Commands.ListItems(name) }
 
 func (a *App) OSBindings(byTitle map[string]engine.Key) { a.Commands.OSBindings(byTitle) }
+
+// DocumentMessage is a document's page's.
+func (a *App) DocumentMessage(tab engine.TabID, data []byte, binary bool, presses int64) {
+	a.Documents.Message(tab, data, binary, presses)
+}
 
 // PageMessage hands a message from a page of ours to that page's manager.
 func (a *App) PageMessage(tab engine.TabID, page engine.Page, msg []byte) {

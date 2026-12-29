@@ -26,6 +26,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "project_b/engine/abi/pb_abi.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/screen_share.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
@@ -351,6 +352,12 @@ void Permissions::RequestPermissionsFromCurrentDocument(
     content::RenderFrameHost* render_frame_host,
     const content::PermissionRequestDescription& request_description,
     Callback callback) {
+  if (documents::Is(render_frame_host)) {
+    std::move(callback).Run(std::vector<content::PermissionResult>(
+        request_description.permissions.size(),
+        content::PermissionResult(blink::mojom::PermissionStatus::DENIED)));
+    return;
+  }
   const url::Origin& origin = render_frame_host->GetLastCommittedOrigin();
   std::string kinds;
   for (const auto& permission : request_description.permissions) {

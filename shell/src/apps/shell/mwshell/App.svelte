@@ -408,6 +408,8 @@
   function openHold(row, unread) {
     const tabs = sheet === 'switcher';
     const ours = tabs || !!tab.page;
+    // A document's address is a file's, which is no link.
+    const link = tab.document ? '' : tab.url;
     const open = (row) => {
       if (!row) say('Nothing to paste');
       else if (ours) openRow(row);
@@ -431,18 +433,18 @@
       ? [paste, { icon: 'plus', label: 'New tab', run: () => newTab() }]
       : [
           paste,
-          tab.url && { icon: 'copy', label: 'Copy link', run: () => {
-            send({ t: 'copyText', text: tab.url });
+          link && { icon: 'copy', label: 'Copy link', run: () => {
+            send({ t: 'copyText', text: link });
             say('Link copied');
           } },
-          tab.url && { icon: 'share', label: 'Share', run: () => send({ t: 'shareText', text: tab.url }) },
+          link && { icon: 'share', label: 'Share', run: () => send({ t: 'shareText', text: link }) },
         ];
     if (!rows.some(Boolean)) return;
     hold({
       label: ours ? 'Bar actions' : 'Address actions',
       back: tabs ? 'switcher' : '',
       head: ours ? '' : tab.title || tab.url,
-      sub: !ours && tab.title && tab.url ? bareURL(tab.url) : '',
+      sub: !ours && tab.title && link ? bareURL(link) : '',
       rows: rows.filter(Boolean),
     });
   }

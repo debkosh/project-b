@@ -122,7 +122,12 @@ func (q *leavings) probe(tabs []engine.TabID, others func() []relaunch.Loss, ans
 	p.loss.unsaved = map[engine.TabID]bool{}
 	q.probes[p] = true
 	for _, id := range tabs {
-		if q.e.AskUnsaved(id) {
+		// A document's page is no judge of the tab's going: it has said already what it holds.
+		if t, _ := q.a.Tabs.Get(id); t.Document {
+			if q.a.unsavedDocument(id) {
+				p.loss.unsaved[id] = true
+			}
+		} else if q.e.AskUnsaved(id) {
 			p.waiting[id] = true
 		}
 	}

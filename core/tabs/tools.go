@@ -15,7 +15,7 @@ import (
 // that is already open is only a shortcut: nothing breaks with two.
 func (m *Manager) OpenTools(id engine.TabID) engine.TabID {
 	t := m.tabs[id]
-	if t == nil || t.held || t.Page != "" {
+	if t == nil || t.held || !t.Web() {
 		return 0
 	}
 	if open := m.toolsOf(id); len(open) > 0 {

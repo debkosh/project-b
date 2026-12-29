@@ -31,7 +31,7 @@ func (m *Manager) SetHTTPSFirst(p HTTPSFirst) { m.httpsFirst = p }
 // httpsAnswer is what a navigation the gates let through becomes: tried over https first
 // when it is a web tab's to an http address the policy tries.
 func (m *Manager) httpsAnswer(t *Tab, u string) engine.Navigation {
-	if t.Page == "" && m.httpsFirst != nil && strings.HasPrefix(u, "http://") && m.httpsFirst.Try(t.Workspace, u) {
+	if t.Web() && m.httpsFirst != nil && strings.HasPrefix(u, "http://") && m.httpsFirst.Try(t.Workspace, u) {
 		return engine.NavigationUpgrade
 	}
 	return engine.NavigationProceed
@@ -60,7 +60,7 @@ func (m *Manager) HandleHTTPSFailed(id engine.TabID, nav int64, u string, why en
 // httpAllowedUntil is the Unix time in milliseconds t's page's host stops being allowed
 // over http, for the site panel's row, 0 for none.
 func (m *Manager) httpAllowedUntil(t *Tab) int64 {
-	if m.httpsFirst == nil || t.Page != "" || !strings.HasPrefix(t.URL, "http://") {
+	if m.httpsFirst == nil || !t.Web() || !strings.HasPrefix(t.URL, "http://") {
 		return 0
 	}
 	until := m.httpsFirst.Until(t.Workspace, t.URL)

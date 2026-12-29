@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	"projectb/engine"
 	"projectb/later"
 	"projectb/passwords"
 )
@@ -44,3 +45,9 @@ func SetComputerPatience(d time.Duration) func() {
 
 // ScanPanel is what the scanner says of a code.
 var ScanPanel = scanPanel
+
+// Dialogs is the pages' questions waiting, as the shells get them.
+func (a *App) Dialogs() any { return a.dialogs.list }
+
+// SaveFailed tells of a copy of a document that wasn't saved, as a full disk can't be made here.
+func (a *App) SaveFailed(tab engine.TabID, err error) { a.saveFailed(tab, err) }

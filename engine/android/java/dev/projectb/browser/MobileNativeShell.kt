@@ -584,7 +584,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         SiteTiles.use(dark())
         val tab = activeTab()
         val url = tab?.optString("url") ?: ""
-        if (!editing && address.text.toString() != host(url)) address.setText(host(url))
+        // A document goes by its file's name: its address here is the store's, content://….
+        val atRest = if (tab?.optBoolean("document") == true) tab.optString("title") else host(url)
+        if (!editing && address.text.toString() != atRest) address.setText(atRest)
         address.atRest = !editing
         address.parts = SiteNames.parts(url, siteOnly)
         val page = tab?.optString("page") ?: ""
@@ -1218,7 +1220,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // is nowhere to go, so the row keeps its places, Bookmark, Reload or Stop, New tab, and New
     // tab in group while the tab is in one; then a second row as the first (docs/design-system.md,
     // On a phone): History, Bookmarks, Downloads, with how many are running, Find and Print; then
-    // Desktop site on a web page, checked while the page was loaded so; Scan QR code; then Workspaces, where new tabs open, while there are two or more, the update while one is
+    // Desktop site on a web page, checked while the page was loaded so; Save a copy and Open in
+    // another app on a file open here; Scan QR code; then Workspaces, where new tabs open, while there are two or more, the update while one is
     // ready, and Settings. Each acts and closes the sheet, but Bookmark, which shows its star
     // filled on a bookmarked page: Go answers it with the star's panel, which takes the sheet's
     // place.
@@ -1273,6 +1276,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (group != null) action("group", "New tab in group", "In group") { newTab(active) }
         s.content.addView(actions)
         s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        // A file open here (docs/documents.md).
+        val document = tab?.optBoolean("document") == true
         // The second row: short words under the icons, their whole names for TalkBack.
         actions = tileRow().apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
         val run = { action: String -> send(JSONObject().put("t", "run").put("text", action)) }
@@ -1282,7 +1287,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         action("star", "Bookmarks", "Bookmarks") { run("bookmarks.show") }
         action("download", if (running > 0) "Downloads, $running in progress" else "Downloads", if (running > 0) "Downloads · $running" else "Downloads") { run("downloads.show") }
         action("find", "Find in page", "Find", page) { run("find.open") }
-        action("print", "Print…", "Print", web) { run("page.print") }
+        action("print", "Print…", "Print", web || document) { run("page.print") }
         s.content.addView(actions)
         s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
         // Desktop site on a web page, as Chrome's (docs/desktop-site.md): a check while the
@@ -1302,6 +1307,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                     }
                 }
             })
+        }
+        if (document) {
+            s.content.addView(sheetRow(context, palette, "download", "Save a copy") { open(""); run("document.save") })
+            s.content.addView(sheetRow(context, palette, "external", "Open in another app") { open(""); run("document.openOutside") })
         }
         s.content.addView(sheetRow(context, palette, "qr", "Scan QR code") {
             open("")
@@ -1663,7 +1672,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val onTabs = sheet == "switcher"
         val tab = activeTab()
         val inNew = onTabs || !tab?.optString("page").isNullOrEmpty()
-        val url = tab?.optString("url") ?: ""
+        val url = linkOf(tab)
         val title = tab?.optString("title") ?: ""
         val opens = row?.let { if (it.optString("kind") == "search") "${it.optString("detail")}: ${it.optString("title")}" else bare(it.optString("url")) }
         fun go(row: JSONObject?) {
@@ -1915,7 +1924,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         send(JSONObject().put("t", "focusShell"))
         backClosesNow()
         forget()
-        address.setText(SiteNames.shown(activeTab()?.optString("url") ?: ""))
+        address.setText(SiteNames.shown(linkOf(activeTab())))
         // After the tap that focused it has placed the cursor: the whole address, as on the web.
         address.post { if (editing) address.selectAll() }
         draw()
@@ -2320,6 +2329,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // MARK: Helpers
 
     private fun send(msg: JSONObject) = sender.send(msg.toString())
+
+    /** A tab's address as a link to copy, share or edit: a document's is a file's, and none. */
+    private fun linkOf(tab: JSONObject?): String = if (tab == null || tab.optBoolean("document")) "" else tab.optString("url")
 
     /** The field's text at rest, as the web shell's: a site's whole address with its host by
      * its name, or with siteOnly the host alone, www. kept; any other address as it is. */

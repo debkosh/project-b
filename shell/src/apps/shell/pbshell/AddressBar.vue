@@ -527,7 +527,7 @@ function closeMarked() {
       <span class="badge" aria-hidden="true">{{ savedBadge(savedHere) }}</span>
     </button>
     <button
-      v-if="activeTab.url && !ours && !focused"
+      v-if="activeTab.url && !ours && !activeTab.document && !focused"
       type="button"
       class="star"
       :class="{ on: starred }"

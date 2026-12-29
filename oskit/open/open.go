@@ -23,6 +23,9 @@ type Opener interface {
 	// Android a content:// address, by its row in the shared store, which a file deleted in
 	// the Files app or any other takes away. What the OS won't say counts as there.
 	Exists(path string) bool
+	// Read opens a file the app saved for reading: a path, in the file system; on Android a
+	// content:// address too, from the shared store.
+	Read(path string) (*os.File, error)
 	// IsDefaultBrowser says whether the app is the default browser now. AskDefaultBrowser asks
 	// the OS to make it so, which asks the person: macOS's question, Android's sheet; Linux has
 	// no way, and answers no. answered runs once, through oskit.Post.

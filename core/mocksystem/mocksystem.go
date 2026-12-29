@@ -5,6 +5,7 @@
 package mocksystem
 
 import (
+	"os"
 	"sync"
 
 	"github.com/debkosh/project-b/oskit/launcher"
@@ -40,6 +41,8 @@ type System struct {
 	dock          string
 	badge         string
 	opened, shown []string
+	// shared are the shared copies' files, by content:// address: Share's.
+	shared map[string]string
 	// gone are the files FileExists says aren't there: Delete's.
 	gone map[string]bool
 	// handed are the links OpenLink was given, and noApps whether no app takes them.
@@ -250,6 +253,26 @@ func (s *System) FileExists(path string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return !s.gone[path]
+}
+
+// ReadFile opens the file at path, or for a phone's shared copy the one Share said it is.
+func (s *System) ReadFile(path string) (*os.File, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if file := s.shared[path]; file != "" {
+		path = file
+	}
+	return os.Open(path)
+}
+
+// Share makes a content:// address a copy of the file at path, as a phone's shared store has it.
+func (s *System) Share(address, path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.shared == nil {
+		s.shared = map[string]string{}
+	}
+	s.shared[address] = path
 }
 
 // Delete takes a file away, as the person deleting it in the OS's file manager: a phone's

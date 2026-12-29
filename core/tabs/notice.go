@@ -386,7 +386,7 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 	case "details":
 		m.onDetails(id, t.Notice.Kind)
 	case "reload":
-		m.eng.Reload(id)
+		m.reload(t)
 	case "http3off":
 		// The engine has the new list once onHTTP3Off returns, so the reload goes over TCP.
 		m.onHTTP3Off(t.URL)

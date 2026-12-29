@@ -84,10 +84,13 @@ func (r *recorder) Thumbnail(tab engine.TabID, revision int64) {
 func (r *recorder) FolderChosen(w engine.WindowID, path string) {
 	r.note("folder %d %s", w, path)
 }
-func (r *recorder) AppLink(tab engine.TabID, url string)      { r.note("app link %d %s", tab, url) }
-func (r *recorder) Fetched(f engine.Fetched)                  { r.note("fetched %d %d", f.ID, f.Outcome) }
-func (r *recorder) BadgeSet(b engine.Badge)                   { r.badges = append(r.badges, b) }
-func (r *recorder) MemoryRead(m engine.Memory)                { r.note("memory %+v", m) }
+func (r *recorder) AppLink(tab engine.TabID, url string) { r.note("app link %d %s", tab, url) }
+func (r *recorder) Fetched(f engine.Fetched)             { r.note("fetched %d %d", f.ID, f.Outcome) }
+func (r *recorder) BadgeSet(b engine.Badge)              { r.badges = append(r.badges, b) }
+func (r *recorder) MemoryRead(m engine.Memory)           { r.note("memory %+v", m) }
+func (r *recorder) DocumentMessage(tab engine.TabID, data []byte, binary bool, presses int64) {
+	r.note("document %d %s %v %d", tab, data, binary, presses)
+}
 func (r *recorder) UnsavedAnswered(tab engine.TabID, on bool) { r.note("unsaved %d %v", tab, on) }
 func (r *recorder) TabSound(tab engine.TabID, s engine.Sound) { r.note("sound %d %+v", tab, s) }
 func (r *recorder) SilentPushes(origin string)                { r.silent = append(r.silent, origin) }
@@ -140,6 +143,7 @@ func TestEachEventReachesTheListener(t *testing.T) {
 		{PageCrashed, []Value{i(5)}, "crashed 5"},
 		{CloseRequested, []Value{i(4)}, "close 4"},
 		{UnsavedAnswered, []Value{i(4), i(1)}, "unsaved 4 true"},
+		{DocumentMessage, []Value{i(4), i(1), s("%PDF"), i(3)}, "document 4 %PDF true 3"},
 		{MemoryRead, []Value{s(`{"computer":17179869184,"processes":[{"kind":"renderer","bytes":1048576,"tabs":[1,2],"pages":[1],"sites":["a.test"]}]}`)}, "memory {Computer:17179869184 Processes:[{Kind:renderer Bytes:1048576 Tabs:[1 2] Pages:[1] Sites:[a.test]}]}"},
 		// The engine's numbers are doubles, and it has to write them whole: with ".0", as it did
 		// in its first run (docs/fragility.md, 2026-12-25), the reading is lost.

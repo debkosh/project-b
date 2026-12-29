@@ -71,9 +71,11 @@ var Keys = map[string]engine.Key{
 
 // tab is one mock tab's session history and what its page shows.
 type tab struct {
-	history []string // The committed URLs.
-	pos     int      // The current one in history, or -1 before the first.
-	navSeq  int
+	// document is what a document's page was sent, nil for any other tab.
+	document []DocumentMessage
+	history  []string // The committed URLs.
+	pos      int      // The current one in history, or -1 before the first.
+	navSeq   int
 	// nav is the id of the latest navigation, from the engine's one counter, as content's.
 	nav     int64
 	state   string // What the mock page shows: empty, loading, loaded, blocked, crashed.
@@ -487,6 +489,35 @@ func (e *Engine) CreateInternalTab() engine.TabID {
 	id := e.CreateTab("", false)
 	e.tabs[id].internal = true
 	return id
+}
+
+// CreateDocumentTab makes a tab for a document. The mock keeps no page: a test plays it, with
+// the messages sent to it in Document.
+func (e *Engine) CreateDocumentTab([]byte) engine.TabID {
+	id := e.CreateTab("", false)
+	e.tabs[id].document = []DocumentMessage{}
+	return id
+}
+
+// DocumentMessage is one message sent to a document's page.
+type DocumentMessage struct {
+	Data   []byte
+	Binary bool
+}
+
+// SendToDocument keeps the message for Document.
+func (e *Engine) SendToDocument(id engine.TabID, data []byte, binary bool) {
+	if t := e.tabs[id]; t != nil && t.document != nil {
+		t.document = append(t.document, DocumentMessage{append([]byte(nil), data...), binary})
+	}
+}
+
+// Document is what a document's page was sent, in order. Main thread.
+func (e *Engine) Document(id engine.TabID) []DocumentMessage {
+	if t := e.tabs[id]; t != nil {
+		return t.document
+	}
+	return nil
 }
 
 // Internal says whether a tab is one of ours. Main thread.

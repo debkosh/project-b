@@ -7,6 +7,8 @@ package open
 import "C"
 
 import (
+	"os"
+	"strings"
 	"sync/atomic"
 	"unsafe"
 
@@ -51,6 +53,19 @@ func (a *android) Exists(path string) bool {
 	there := C.int(-1)
 	withPath(path, func(env *C.JNIEnv, c *C.char) { there = C.oskit_open_exists(env, c) })
 	return there != 0
+}
+
+// Read takes over the descriptor Android opened for a content:// address.
+func (a *android) Read(path string) (*os.File, error) {
+	if !strings.HasPrefix(path, "content://") {
+		return os.Open(path)
+	}
+	fd := C.int(-1)
+	withPath(path, func(env *C.JNIEnv, c *C.char) { fd = C.oskit_open_read(env, c) })
+	if fd < 0 {
+		return nil, &os.PathError{Op: "open", Path: path, Err: os.ErrNotExist}
+	}
+	return os.NewFile(uintptr(fd), path), nil
 }
 
 func (a *android) IsDefaultBrowser() bool {

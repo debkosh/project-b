@@ -290,6 +290,11 @@ typedef enum PBEvent {
                                         // computer's memory in bytes, "processes": [{"kind",
                                         // "bytes", "tabs", "pages", "sites"}]}, as
                                         // engine.Memory has them, none when it failed
+  PB_EVENT_DOCUMENT_MESSAGE = 99,       // i: tab, i: 1 for bytes and 0 for JSON, s: the message,
+                                        // i: how many clicks, taps and keys its page has had;
+                                        // from the page of a document's tab, which isn't to
+                                        // be trusted. None comes from one that isn't sealed
+                                        // (docs/documents.md)
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "tasks",
                                         // "report", "welcome"), s: json, from the page of ours
@@ -563,6 +568,13 @@ typedef struct PBEngineCalls {
   // Makes a hidden tab of ours, for one of our own pages, in their context: in no
   // workspace, and of that kind for its life. load_url takes it to its page.
   int64_t (*create_internal_tab)(void);
+  // Makes a hidden tab for a document (docs/documents.md), whose one page is the HTML given: with a
+  // process and a storage of its own, in memory, no network and nowhere to go. load_url with
+  // the file's address loads the page, once, and that address is the tab's from then on.
+  int64_t (*create_document_tab)(const char* page, size_t length);
+  // One message to that page, JSON or, when binary, bytes. The page's come as
+  // PB_EVENT_DOCUMENT_MESSAGE, and the page speaks first: until then there is nobody to hear.
+  void (*send_to_document)(int64_t tab, const char* data, size_t length, int binary);
   // The workspace a tab the engine makes on its own goes in, one a client of the debugging
   // port or an extension asks for: the first in the profile's list. Go says which at start,
   // before anything asks for such a tab, and again whenever the first changes.

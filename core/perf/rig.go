@@ -67,6 +67,9 @@ type Eng struct {
 	KeepPage func(tab engine.TabID, msg []byte)
 }
 
+func (e *Eng) CreateDocumentTab([]byte) engine.TabID     { e.Calls[CCreateTab]++; e.next++; return e.next }
+func (e *Eng) SendToDocument(engine.TabID, []byte, bool) { e.Calls[COther]++ }
+
 func (e *Eng) SendToPage(tab engine.TabID, msg []byte) {
 	e.Calls[CSendToPage]++
 	e.PageBytes += len(msg)

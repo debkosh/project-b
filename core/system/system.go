@@ -9,6 +9,7 @@
 package system
 
 import (
+	"os"
 	"sync"
 
 	"github.com/debkosh/project-b/oskit/launcher"
@@ -26,6 +27,8 @@ type System interface {
 	// or a phone's content:// copy in its shared Downloads, which deleting it in the Files app
 	// takes away (oskit/open's Exists). What the OS won't say counts as there.
 	FileExists(path string) bool
+	// ReadFile opens a file the app saved for reading, either kind (oskit/open's Read).
+	ReadFile(path string) (*os.File, error)
 	// OpenLink hands a link that isn't the web's to the OS's app for it (oskit/open's
 	// OpenLink): tel:, mailto:, geo:, another app's own scheme, a phone's intent: link.
 	// answered says whether an app took it.

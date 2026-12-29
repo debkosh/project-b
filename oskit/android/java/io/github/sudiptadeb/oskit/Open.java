@@ -11,10 +11,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.provider.BaseColumns;
 import android.provider.Settings;
 import android.util.Log;
 import java.io.File;
+import java.io.IOException;
 
 /**
  * Opening what the app has in other apps, and links from them (oskit/open). Go calls these
@@ -189,6 +191,17 @@ public final class Open {
             return c == null ? -1 : c.moveToFirst() ? 1 : 0;
         } catch (RuntimeException e) {
             Log.w(TAG, "can't tell whether " + path + " is there", e);
+            return -1;
+        }
+    }
+
+    /** A descriptor to read a content:// address with, which Go closes; -1 when it can't be opened. */
+    static int read(String path) {
+        try (ParcelFileDescriptor file =
+                OsKit.activity().getContentResolver().openFileDescriptor(Uri.parse(path), "r")) {
+            return file == null ? -1 : file.detachFd();
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "can't read " + path, e);
             return -1;
         }
     }

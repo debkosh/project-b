@@ -9,6 +9,7 @@ package open
 import "C"
 
 import (
+	"os"
 	"strings"
 	"sync/atomic"
 	"unsafe"
@@ -36,9 +37,10 @@ func withPath(path string, call func(*C.char)) {
 	call(c)
 }
 
-func (m *mac) OpenFile(path string)    { withPath(path, func(c *C.char) { C.oskit_open_file(c) }) }
-func (m *mac) Reveal(path string)      { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
-func (m *mac) Exists(path string) bool { return onDisk(path) }
+func (m *mac) OpenFile(path string)               { withPath(path, func(c *C.char) { C.oskit_open_file(c) }) }
+func (m *mac) Reveal(path string)                 { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
+func (m *mac) Exists(path string) bool            { return onDisk(path) }
+func (m *mac) Read(path string) (*os.File, error) { return os.Open(path) }
 
 // dateSettings is System Settings' Date & Time.
 const dateSettings = "x-apple.systempreferences:com.apple.Date-Time-Settings.extension"

@@ -154,7 +154,7 @@ func (a *App) keepSession(e engine.Engine) {
 		}
 	})
 	a.Tabs.OnClosedAt(func(t tabs.Tab, w engine.WindowID, index int) {
-		if a.quitting || t.Page != "" || !slices.Contains(a.Tabs.BrowserWindows(), w) {
+		if a.quitting || !t.Web() || !slices.Contains(a.Tabs.BrowserWindows(), w) {
 			return
 		}
 		st := sessionTab(t)
@@ -299,8 +299,8 @@ func (a *App) sessionWindow(w engine.WindowID) session.Window {
 	active := a.Tabs.ActiveIn(w)
 	at := map[engine.TabID]int{}
 	for _, t := range a.Tabs.AllIn(w) {
-		// Our own pages, such as settings, aren't kept.
-		if t.Page != "" {
+		// Our own pages, such as settings, aren't kept, nor is a document.
+		if !t.Web() {
 			continue
 		}
 		if t.ID == active {

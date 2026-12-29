@@ -48,6 +48,7 @@
 #include "project_b/engine/browser/blocker.h"
 #include "project_b/engine/browser/certificates.h"
 #include "project_b/engine/browser/desktop_site.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/permissions.h"
 #include "project_b/engine/browser/printing.h"
@@ -381,9 +382,22 @@ void ContentBrowserClient::OpenURL(
 
 void ContentBrowserClient::CreateThrottlesForNavigation(
     content::NavigationThrottleRegistry& registry) {
+  documents::AddThrottle(registry);
   registry.AddThrottle(std::make_unique<events::Gate>(registry));
   registry.AddThrottle(std::make_unique<NavigationThrottleHooks>(registry));
   blocker::AddThrottle(registry);
+}
+
+void ContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+    content::NavigationThrottleRegistry& registry) {
+  documents::AddThrottle(registry);
+}
+
+mojo::PendingRemote<network::mojom::URLLoaderFactory>
+ContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
+    const std::string& scheme,
+    content::FrameTreeNodeId frame_tree_node_id) {
+  return documents::LoaderFactory(scheme, frame_tree_node_id);
 }
 
 std::vector<std::unique_ptr<content::URLLoaderRequestInterceptor>>

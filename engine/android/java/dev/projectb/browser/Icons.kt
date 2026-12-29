@@ -76,6 +76,7 @@ object Icons {
         "list" to "M5 7h14M5 12h14M5 17h14",
         "check" to "M5 12.5l4.5 4.5L19 7.5",
         // The QR scanner's (docs/passkeys.md): the way in, its torch off and on, and the kinds of code.
+        "external" to "M10 6H5v13h13v-5M13 5h6v6M19 5l-8 8",
         "qr" to "M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2z",
         "torch" to "M8 4h8v4l-2 3v9h-4v-9L8 8z",
         "torchOn" to "M8 8h8v2l-2 3v8h-4v-8L8 10zM12 2.5v2.5M6 3.5l1.5 1.8M18 3.5l-1.5 1.800",

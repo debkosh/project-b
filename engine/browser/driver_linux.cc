@@ -210,7 +210,7 @@ std::string Hit(Window* window, double x, double y) {
 
 // As on the Mac, only our own views get events: a drag area or the window's own parts is
 // reported and left alone.
-std::string SendMouse(Window* window, Mouse kind_of_event, double x, double y, int clicks) {
+std::string SendMouse(Window* window, Mouse kind_of_event, double x, double y, int clicks, bool cmd) {
   const std::string kind = Classify(window, TargetAt(window, x, y));
   if (kind != "shell" && kind != "page" && kind != "popup") {
     return kind;
@@ -225,7 +225,7 @@ std::string SendMouse(Window* window, Mouse kind_of_event, double x, double y, i
   ui::MouseEvent event(kind_of_event == Mouse::kMove ? ui::EventType::kMouseMoved
                        : down                        ? ui::EventType::kMousePressed
                                                      : ui::EventType::kMouseReleased,
-                       p, p, now, button, button);
+                       p, p, now, button | (cmd ? ui::EF_CONTROL_DOWN : 0), button);
   if (clicks > 1) {
     event.SetClickCount(clicks);
   }

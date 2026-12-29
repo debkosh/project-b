@@ -111,7 +111,7 @@ func (s *sleepers) look() {
 }
 
 // canSleep says whether a tab has a site's page: not ours, nor an installed app's, nor none.
-func canSleep(t tabs.Tab) bool { return t.Page == "" && t.App == "" && t.URL != "" }
+func canSleep(t tabs.Tab) bool { return t.Web() && t.App == "" && t.URL != "" }
 
 // keeps is everything that keeps a tab awake, the engine's reasons last.
 func (s *sleepers) keeps(id engine.TabID) []sleep.Reason {

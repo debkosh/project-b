@@ -271,7 +271,7 @@ func (c *contextMenus) actions(t tabs.Tab, cm engine.ContextMenu) []menuAction {
 		list = append(list, c.extensions(t, cm)...)
 	}
 	// As Developer Tools in the menu bar (actions.go): a Mac's, and not for a page of ours.
-	if !phone && t.Page == "" && c.a.Commands.Platform() == commands.Mac {
+	if !phone && t.Web() && c.a.Commands.Platform() == commands.Mac {
 		add("inspect", "page.inspect", "Inspect", true)
 	}
 	return list
@@ -360,7 +360,7 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 	case id == "page.reload":
 		c.a.Tabs.ReloadTab(m.Tab, false)
 	case id == "page.print":
-		c.e.Print(m.Tab)
+		c.a.print(c.e, m.Tab)
 	case id == "page.inspect":
 		c.a.openTools(m.Tab)
 		c.e.InspectMenuTarget(m.Tab)

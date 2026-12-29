@@ -29,13 +29,13 @@ const currentWindow = -2
 
 // web is the web tabs of a list, in its order.
 func web(list []tabs.Tab) []tabs.Tab {
-	return slices.DeleteFunc(list, func(t tabs.Tab) bool { return t.Page != "" })
+	return slices.DeleteFunc(list, func(t tabs.Tab) bool { return !t.Web() })
 }
 
 // get is a web tab by its id.
 func (a *API) get(id engine.TabID) (tabs.Tab, bool) {
 	t, ok := a.tabs.Get(id)
-	return t, ok && t.Page == ""
+	return t, ok && t.Web()
 }
 
 // ours refuses an address of one of our pages, which no extension opens.

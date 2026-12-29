@@ -126,7 +126,9 @@
     seen.observe(el);
     return { destroy: () => seen.disconnect() };
   }
-  const onPage = $derived(editing && blank && !!tab.url);
+  // A document goes by its file's name: on a phone its address is the store's, content://….
+  const address = $derived(tab.document ? '' : tab.url);
+  const onPage = $derived(editing && blank && !!address);
   const open = $derived(editing && (onPage || (!blank && items.length > 0)));
 
   // A site's address at rest shows through AddressShown: the whole address, its host in full
@@ -136,16 +138,17 @@
   // bank.example.com.evil.test.
   const siteOnly = $derived(!!app.prefs.addressSiteOnly);
   const parts = $derived.by(() => {
-    if (editing || !tab.url) return null;
-    return shownParts(tab.url, siteOnly);
+    if (editing || !address) return null;
+    return shownParts(address, siteOnly);
   });
   const host = $derived.by(() => {
-    if (!tab.url) return '';
+    if (tab.document) return tab.title;
+    if (!address) return '';
     try {
-      const u = new URL(tab.url);
-      return u.protocol === 'http:' || u.protocol === 'https:' ? hostName(tab.url).replace(/^www\./, '') : tab.url;
+      const u = new URL(address);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? hostName(address).replace(/^www\./, '') : address;
     } catch {
-      return tab.url;
+      return address;
     }
   });
   // What went wrong with the page, said at the pill's end. A page refused for its site
@@ -153,7 +156,7 @@
   const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error && !refused(tab) ? 'Failed' : '');
   // The lock only for a page that shows: one that failed, crashed or was blocked has the
   // warning, beside the pill's word for what went wrong.
-  const secure = $derived(status ? 'warn' : tab.url.startsWith('https:') ? 'lock' : tab.url.startsWith('http:') ? 'warn' : '');
+  const secure = $derived(status ? 'warn' : address.startsWith('https:') ? 'lock' : address.startsWith('http:') ? 'warn' : '');
   // A page that reached the tab over a connection that isn't secure, an http page or a
   // certificate passed with Open anyway, says so in words at the pill's start, as Chrome
   // does; the words are part of the site's mark, which opens the site's sheet. A site the
@@ -208,7 +211,7 @@
   function begin() {
     if (editing) return;
     editing = true;
-    text = shownAddress(tab.url);
+    text = shownAddress(address);
     typed = '';
     forget();
     blank = true;
@@ -284,7 +287,7 @@
 
   function go(value) {
     if (value.trim() === '') return;
-    send({ t: 'navigate', text: addressOf(value.trim(), tab.url), typed: true });
+    send({ t: 'navigate', text: addressOf(value.trim(), address), typed: true });
     leave();
   }
 
@@ -307,18 +310,18 @@
 
   // The page's row: Copy and Share hand its address on, Edit puts the caret at the end of it.
   function copy() {
-    send({ t: 'copyText', text: tab.url });
+    send({ t: 'copyText', text: address });
     leave();
   }
 
   function share() {
-    send({ t: 'shareText', text: tab.url });
+    send({ t: 'shareText', text: address });
     leave();
   }
 
   async function edit() {
     input.focus();
-    text = shownAddress(tab.url);
+    text = shownAddress(address);
     typed = '';
     forget();
     blank = true;
@@ -372,7 +375,7 @@
   <input
     bind:this={input}
     class:shown={!!parts}
-    value={editing ? text : parts ? (siteOnly ? parts.host : shownAddress(tab.url)) : host}
+    value={editing ? text : parts ? (siteOnly ? parts.host : shownAddress(address)) : host}
     oninput={(e) => {
       text = e.currentTarget.value;
       oninput(e);
@@ -483,10 +486,10 @@
 {#snippet page()}
   <div class="this-page" role="group" aria-label="This page">
     <button class="whole" onclick={edit}>
-      <Mark url={tab.url} title={tab.title} size={32} />
+      <Mark url={address} title={tab.title} size={32} />
       <span class="lines">
         <span class="title">{tab.title || host}</span>
-        <span class="url">{bareURL(tab.url)}</span>
+        <span class="url">{bareURL(address)}</span>
       </span>
     </button>
     <button class="fill" aria-label="Copy address" onclick={copy}><Icon name="copy" /></button>

@@ -16,6 +16,7 @@
 #include "base/strings/string_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/js_injection/renderer/js_communication.h"
 #include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
@@ -841,6 +842,8 @@ void RendererClient::RenderFrameCreated(content::RenderFrame* render_frame) {
   new Sparks(render_frame);
   new PageScripts(render_frame);
   new PageParts(render_frame);
+  // A document's messages (engine/browser/documents.h). A frame whose tab isn't one gets none.
+  new js_injection::JsCommunication(render_frame);
   printing::Attach(render_frame);
 #if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
   // The red underlines (browser/spelling.h). One SpellCheck for the process, as Chrome has it.

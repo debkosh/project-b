@@ -209,6 +209,7 @@ class PageTab : public WebContentsObserverHooks,
   std::string Title() const;
   void SynchronizeVisualProperties();
   void SystemBarsHidden(bool hidden);
+  bool CanEnterFullscreenModeForTab(content::RenderFrameHost* requesting_frame) override;
   // Go hears of a page's full screen first, then the page is told its new size.
   void EnterFullscreenModeForTab(content::RenderFrameHost* requesting_frame,
                                  const blink::mojom::FullscreenOptions& options) override;

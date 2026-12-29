@@ -412,7 +412,7 @@ type ExtensionRow struct {
 // a row each, by title, an extension's only item, or its name with its items under it. Our own
 // pages have none.
 func (a *API) MenuRows(t tabs.Tab, cm engine.ContextMenu) []ExtensionRow {
-	if t.Page != "" {
+	if !t.Web() {
 		return nil
 	}
 	page := cmp.Or(cm.FrameURL, t.URL)

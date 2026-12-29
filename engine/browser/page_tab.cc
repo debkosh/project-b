@@ -48,6 +48,7 @@
 #include "net/ssl/ssl_info.h"
 #include "project_b/engine/browser/certificates.h"
 #include "project_b/engine/browser/desktop_site.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
 #include "project_b/engine/browser/hooks.h"
@@ -363,6 +364,9 @@ void PageTab::ReportConnection() {
 }
 
 std::string ShownURL(content::NavigationHandle* handle) {
+  if (documents::Is(handle->GetWebContents())) {
+    return documents::ShownURL(handle->GetWebContents());
+  }
   content::NavigationController& controller = handle->GetWebContents()->GetController();
   content::NavigationEntry* entry = handle->HasCommitted() ? controller.GetLastCommittedEntry()
                                                            : controller.GetPendingEntry();
@@ -402,7 +406,9 @@ void PageTab::ReportNavigation(content::NavigationHandle* handle) {
     return;
   }
   const net::Error error = handle->GetNetErrorCode();
-  if (error == net::OK || error == net::ERR_ABORTED) {
+  // A document's page stays when it is refused another (documents.cc), whatever refused it.
+  const bool stays = !handle->HasCommitted() && documents::Is(contents_.get());
+  if (error == net::OK || error == net::ERR_ABORTED || stays) {
     // Nothing shows instead: the navigation became a download, was stopped, or had nothing
     // to show (a 204). The tab is still at the page it shows, so it ends as a failure with
     // no failure named, at that page's address: Go's address goes back to it, rather than
@@ -412,7 +418,8 @@ void PageTab::ReportNavigation(content::NavigationHandle* handle) {
     args.Int(id_);
     args.Int(handle->GetNavigationId());
     content::NavigationEntry* shown = contents_->GetController().GetLastCommittedEntry();
-    args.Str(!shown                        ? std::string()
+    args.Str(documents::Is(contents_.get()) ? ShownURL(handle)
+             : !shown                        ? std::string()
              : shown->IsViewSourceMode() ? std::string(content::kViewSourceScheme) + ":" + shown->GetURL().spec()
                                          : contents_->GetLastCommittedURL().spec());
     args.Str(std::string());
@@ -440,6 +447,10 @@ std::string PageTab::Title() const {
 }
 
 void PageTab::ReportTitle() {
+  // A document's tab goes by its file's name: its page could say anything.
+  if (documents::Is(contents_.get())) {
+    return;
+  }
   hooks::Args args;
   args.Int(id_);
   args.Str(Title());
@@ -586,6 +597,10 @@ void PageTab::DidUpdateFaviconURL(
 // for home screens and much bigger than a tab row wants.
 void PageTab::FetchFavicon(
     const std::vector<blink::mojom::FaviconURLPtr>& candidates) {
+  // A document's tab has no icon, as its name and address aren't its page's to choose either.
+  if (documents::Is(contents_.get())) {
+    return;
+  }
   const blink::mojom::FaviconURL* best = nullptr;
   for (const auto& candidate : candidates) {
     if (candidate->icon_type != blink::mojom::FaviconIconType::kFavicon ||
@@ -842,6 +857,11 @@ content::WebContents* PageTab::OpenURLFromTab(
     content::WebContents* source,
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)> callback) {
+  // Nowhere, from a document: a held key or a middle button on a link asks for a new tab with
+  // no window opened, which the page's sandbox doesn't stop, and the address is the file's.
+  if (documents::Is(contents_.get())) {
+    return nullptr;
+  }
   content::WebContents* target = source;
   if (params.disposition != WindowOpenDisposition::kCurrentTab && !internal()) {
     // A link asked for another tab, which is in this tab's workspace. Go hears about
@@ -958,7 +978,15 @@ content::JavaScriptDialogManager* PageTab::GetJavaScriptDialogManager(
 void PageTab::RunFileChooser(content::RenderFrameHost* render_frame_host,
                              scoped_refptr<content::FileSelectListener> listener,
                              const blink::mojom::FileChooserParams& params) {
+  if (documents::Is(render_frame_host)) {
+    listener->FileSelectionCanceled();
+    return;
+  }
   FileChooser::Run(id_, render_frame_host, std::move(listener), params);
+}
+
+bool PageTab::CanEnterFullscreenModeForTab(content::RenderFrameHost* requesting_frame) {
+  return !documents::Is(requesting_frame);
 }
 
 void PageTab::EnterFullscreenModeForTab(content::RenderFrameHost* requesting_frame,
@@ -1038,9 +1066,12 @@ bool PageTab::HandleContextMenu(content::RenderFrameHost& render_frame_host,
   args.Int(id_);
   args.Double(params.x);
   args.Double(params.y);
-  args.Str(params.link_url.spec());
-  args.Str(base::UTF16ToUTF8(params.link_text));
-  args.Str(params.src_url.spec());
+  // A document's links and pictures aren't the menu's to open or save: an address there can
+  // carry the file's words out.
+  const bool document = documents::Is(contents_.get());
+  args.Str(document ? std::string() : params.link_url.spec());
+  args.Str(document ? std::string() : base::UTF16ToUTF8(params.link_text));
+  args.Str(document ? std::string() : params.src_url.spec());
   args.Str(MediumOf(params.media_type));
   args.Str(base::UTF16ToUTF8(params.selection_text));
   args.Bool(params.is_editable);
@@ -1252,6 +1283,7 @@ void PageTab::RequestMediaAccessPermission(
 void PageTab::DidGetUserInteraction(const blink::WebInputEvent& event) {
   if (event.GetType() != blink::WebInputEvent::Type::kGestureScrollBegin) {
     clicked_ = true;
+    documents::Pressed(contents_.get());
   } else if (held_down_) {
     // A finger moving up the screen, a negative hint, scrolls the page down.
     const float hint = static_cast<const blink::WebGestureEvent&>(event).data.scroll_begin.delta_y_hint;
@@ -1304,6 +1336,10 @@ void PageTab::CanDownload(const GURL& url,
   // Our own pages download what the person asked of them, such as an exported spark.
   if (internal()) {
     std::move(callback).Run(true);
+    return;
+  }
+  if (documents::Is(contents_.get())) {
+    std::move(callback).Run(false);
     return;
   }
   const bool clicked = clicked_;

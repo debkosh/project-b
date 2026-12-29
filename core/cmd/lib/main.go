@@ -12,6 +12,8 @@ package main
 
 static inline int64_t call_create_tab(const PBEngineCalls* c, const char* workspace, int empty) { return c->create_tab(workspace, empty); }
 static inline int64_t call_create_internal_tab(const PBEngineCalls* c) { return c->create_internal_tab(); }
+static inline int64_t call_create_document_tab(const PBEngineCalls* c, const char* page, size_t length) { return c->create_document_tab(page, length); }
+static inline void call_send_to_document(const PBEngineCalls* c, int64_t tab, const char* data, size_t length, int binary) { c->send_to_document(tab, data, length, binary); }
 static inline void call_set_first_workspace(const PBEngineCalls* c, const char* workspace) { c->set_first_workspace(workspace); }
 static inline void call_erase_workspace(const PBEngineCalls* c, const char* workspace, const PBErasure* erasure) { c->erase_workspace(workspace, erasure); }
 static inline void call_list_site_data(const PBEngineCalls* c, const char* workspace) { c->list_site_data(workspace); }
@@ -178,6 +180,18 @@ func (e *nativeEngine) CreateTab(workspace string, empty bool) engine.TabID {
 
 func (e *nativeEngine) CreateInternalTab() engine.TabID {
 	return engine.TabID(C.call_create_internal_tab(e.calls))
+}
+
+func (e *nativeEngine) CreateDocumentTab(page []byte) engine.TabID {
+	return engine.TabID(C.call_create_document_tab(e.calls, (*C.char)(unsafe.Pointer(unsafe.SliceData(page))), C.size_t(len(page))))
+}
+
+func (e *nativeEngine) SendToDocument(tab engine.TabID, data []byte, binary bool) {
+	kind := C.int(0)
+	if binary {
+		kind = 1
+	}
+	C.call_send_to_document(e.calls, C.int64_t(tab), (*C.char)(unsafe.Pointer(unsafe.SliceData(data))), C.size_t(len(data)), kind)
 }
 
 func (e *nativeEngine) SetFirstWorkspace(workspace string) {

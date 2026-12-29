@@ -122,6 +122,8 @@ func (r *adapterRecorder) MenuList(name string) engine.Menu { r.note("menu list 
 func (r *adapterRecorder) OSBindings(byTitle map[string]engine.Key) {
 	r.note(fmt.Sprint("os ", byTitle))
 }
+func (r *adapterRecorder) DocumentMessage(engine.TabID, []byte, bool, int64) {}
+
 func (r *adapterRecorder) PageMessage(tab engine.TabID, page engine.Page, msg []byte) {
 	r.note(fmt.Sprintf("page %d %s %s", tab, page, msg))
 }

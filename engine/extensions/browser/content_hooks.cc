@@ -39,6 +39,7 @@
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
 #include "project_b/engine/browser/content_browser_client.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/common/extensions_on.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "url/gurl.h"
@@ -227,7 +228,7 @@ void ExtensionsContentBrowserClient::RegisterAssociatedInterfaceBindersForRender
     blink::AssociatedInterfaceRegistry& associated_registry) {
   ContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost(
       render_frame_host, associated_registry);
-  if (!HasExtensions(render_frame_host.GetProcess())) {
+  if (!HasExtensions(render_frame_host.GetProcess()) || documents::Is(&render_frame_host)) {
     return;
   }
   const content::ChildProcessId process =
@@ -293,7 +294,8 @@ ExtensionsContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
     const std::string& scheme,
     content::FrameTreeNodeId frame_tree_node_id) {
   if (scheme != extensions::kExtensionScheme) {
-    return {};
+    return ContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
+        scheme, frame_tree_node_id);
   }
   content::BrowserContext* browser_context =
       content::WebContents::FromFrameTreeNodeId(frame_tree_node_id)

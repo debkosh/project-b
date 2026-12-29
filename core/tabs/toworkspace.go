@@ -36,7 +36,7 @@ func (m *Manager) goes(id engine.TabID, workspace string) bool {
 }
 
 func (m *Manager) sharedWith(id engine.TabID, workspace string) bool {
-	return m.tabs[id].Page != "" || m.workspaces.StorageOf(m.tabs[id].Workspace) == m.workspaces.StorageOf(workspace)
+	return !m.tabs[id].Web() || m.workspaces.StorageOf(m.tabs[id].Workspace) == m.workspaces.StorageOf(workspace)
 }
 
 func (m *Manager) toWorkspace(id engine.TabID, workspace string) {

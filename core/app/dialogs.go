@@ -81,6 +81,10 @@ type pageDialogs struct {
 	a    *App
 	e    engine.Engine
 	list []pageDialog
+	// asked are the questions of our own among them, by their numbers, which are below 0: the
+	// engine's are above.
+	asked map[engine.DialogID]func(yes bool)
+	last  engine.DialogID
 	// The passkey requests among them, whose cards change in place (passkeys.go).
 	passkeys *passkeyCards
 }
@@ -96,6 +100,42 @@ func (p *pageDialogs) opened(d engine.Dialog) {
 	}
 	p.list = append(p.list, dialogOf(d))
 	p.changed()
+}
+
+// ask puts a question of our own to the person over tab's page, drawn as a page's own is; one more
+// while the tab has a question is no. Its kind is confirm, or beforeunload before the tab's page
+// goes. answered runs once, with no when the tab goes.
+func (p *pageDialogs) ask(d pageDialog, answered func(yes bool)) {
+	if slices.ContainsFunc(p.list, func(x pageDialog) bool { return x.Tab == d.Tab }) {
+		answered(false)
+		return
+	}
+	p.last--
+	d.ID = p.last
+	p.asked[d.ID] = answered
+	p.list = append(p.list, d)
+	p.changed()
+}
+
+// answerAsked takes the answer to a question of our own, saying whether id is one.
+func (p *pageDialogs) answerAsked(id engine.DialogID, yes bool) bool {
+	answered := p.asked[id]
+	if answered == nil {
+		return false
+	}
+	delete(p.asked, id)
+	p.drop(id)
+	answered(yes)
+	return true
+}
+
+// unask answers no to tab's question of ours, if it has one.
+func (p *pageDialogs) unask(tab engine.TabID) {
+	for _, d := range p.list {
+		if d.Tab == tab && p.answerAsked(d.ID, false) {
+			return
+		}
+	}
 }
 
 // renames is above the ids of rename's dialogs, under the engine's and the passkey sheet's: each is
@@ -201,7 +241,7 @@ func (p *pageDialogs) shellPart() shell.Part {
 				p.passkeys.answered(r.ID, r.OK)
 				return true
 			}
-			if !p.drop(r.ID) {
+			if p.answerAsked(r.ID, r.OK) || !p.drop(r.ID) {
 				return true
 			}
 			if r.ID < renames {

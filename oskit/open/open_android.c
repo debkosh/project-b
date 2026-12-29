@@ -3,7 +3,7 @@
 #include "_cgo_export.h"
 
 static jclass open_;
-static jmethodID open_file, reveal, exists, is_default, ask_default, open_link, date_settings;
+static jmethodID open_file, reveal, exists, read_, is_default, ask_default, open_link, date_settings;
 
 static void JNICALL DefaultBrowserAnswered(JNIEnv* env, jclass cls, jboolean yes) {
   oskitOpenDefaultBrowser(yes ? 1 : 0);
@@ -34,6 +34,7 @@ int oskit_open_register(JNIEnv* env) {
   open_file = (*env)->GetStaticMethodID(env, open_, "openFile", "(Ljava/lang/String;)V");
   reveal = (*env)->GetStaticMethodID(env, open_, "reveal", "(Ljava/lang/String;)V");
   exists = (*env)->GetStaticMethodID(env, open_, "exists", "(Ljava/lang/String;)I");
+  read_ = (*env)->GetStaticMethodID(env, open_, "read", "(Ljava/lang/String;)I");
   is_default = (*env)->GetStaticMethodID(env, open_, "isDefaultBrowser", "()Z");
   ask_default = (*env)->GetStaticMethodID(env, open_, "askDefaultBrowser", "()V");
   open_link = (*env)->GetStaticMethodID(env, open_, "openLink", "(JLjava/lang/String;)V");
@@ -61,15 +62,24 @@ void oskit_open_reveal(JNIEnv* env, const char* path) {
   WithString(env, reveal, path);
 }
 
-int oskit_open_exists(JNIEnv* env, const char* path) {
+// What method, which takes a path and gives an int, says of path; -1 when it throws.
+static int IntOf(JNIEnv* env, jmethodID method, const char* path) {
   jstring j = (*env)->NewStringUTF(env, path);
-  jint there = (*env)->CallStaticIntMethod(env, open_, exists, j);
+  jint answer = (*env)->CallStaticIntMethod(env, open_, method, j);
   (*env)->DeleteLocalRef(env, j);
   if ((*env)->ExceptionCheck(env)) {
     (*env)->ExceptionClear(env);
     return -1;
   }
-  return there;
+  return answer;
+}
+
+int oskit_open_exists(JNIEnv* env, const char* path) {
+  return IntOf(env, exists, path);
+}
+
+int oskit_open_read(JNIEnv* env, const char* path) {
+  return IntOf(env, read_, path);
 }
 
 int oskit_open_is_default_browser(JNIEnv* env) {

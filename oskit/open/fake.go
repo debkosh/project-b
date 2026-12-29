@@ -1,6 +1,7 @@
 package open
 
 import (
+	"os"
 	"sync"
 
 	"github.com/debkosh/project-b/oskit"
@@ -29,6 +30,9 @@ func (f *Fake) Reveal(path string)   { f.mu.Lock(); f.shown = append(f.shown, pa
 
 // Exists says every file is there but those Delete took away.
 func (f *Fake) Exists(path string) bool { f.mu.Lock(); defer f.mu.Unlock(); return !f.gone[path] }
+
+// Read opens the file at path, which a test wrote.
+func (f *Fake) Read(path string) (*os.File, error) { return os.Open(path) }
 
 // Delete takes a file away, as the person deleting it in the OS's file manager.
 func (f *Fake) Delete(path string) {

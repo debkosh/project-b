@@ -18,6 +18,7 @@
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "project_b/engine/abi/pb_abi.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/mojom/project_b.mojom.h"
@@ -134,7 +135,9 @@ void BindFrame(content::RenderFrameHost& frame,
   registry.AddInterface<mojom::FrameHost>(base::BindRepeating(
       [](content::GlobalRenderFrameHostId frame,
          mojo::PendingAssociatedReceiver<mojom::FrameHost> receiver) {
-        TheHosts().Bind(frame, std::move(receiver));
+        if (!documents::Is(content::RenderFrameHost::FromID(frame))) {
+          TheHosts().Bind(frame, std::move(receiver));
+        }
       },
       frame.GetGlobalId()));
 }

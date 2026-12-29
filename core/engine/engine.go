@@ -303,6 +303,14 @@ type Engine interface {
 	// context, where the shells load, with no workspace's storage, and that context's for its life. A
 	// window's layout shows it, and LoadURL takes it to its page, chrome://<page>/.
 	CreateInternalTab() TabID
+	// CreateDocumentTab makes a hidden tab for a document (docs/documents.md), whose one page is
+	// the HTML given, sealed off: a process and a storage of its own, no network, and nowhere
+	// to go. LoadURL with the file's address loads the page, once, and that is the address
+	// the tab goes by.
+	CreateDocumentTab(page []byte) TabID
+	// SendToDocument delivers one message to that page, JSON or, when binary, bytes. The page
+	// speaks first.
+	SendToDocument(tab TabID, data []byte, binary bool)
 	// SetFirstWorkspace says which workspace a tab the engine makes on its own goes in, one
 	// a client of the debugging port or an extension asks for: the first in the profile's
 	// list. The app says so at start, before any such tab, and whenever the first changes.
@@ -751,6 +759,10 @@ type Listener interface {
 
 	// PageMessage is one message from the page of ours a tab shows, page being its name.
 	PageMessage(tab TabID, page Page, msg []byte)
+	// DocumentMessage is one message from the page of a document's tab, JSON or, when binary,
+	// bytes. A file nobody trusts may have written it. presses is how many clicks, taps and
+	// keys the page has had, as the engine counts them.
+	DocumentMessage(tab TabID, data []byte, binary bool, presses int64)
 	// PickerMessage is one message from the picker's page, in a copy that hasn't chosen
 	// its profile.
 	PickerMessage(w WindowID, msg []byte)

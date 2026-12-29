@@ -44,6 +44,7 @@
 #include "project_b/engine/browser/desktop_site.h"
 #include "project_b/engine/browser/devtools_screens.h"
 #include "project_b/engine/browser/dialogs.h"
+#include "project_b/engine/browser/documents.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/exit_reason.h"
 #include "project_b/engine/browser/crash_dumps.h"
@@ -192,6 +193,16 @@ int64_t CallCreateInternalTab() {
   return g_engine->CreateInternalTab()->id();
 }
 
+int64_t CallCreateDocumentTab(const char* page, size_t length) {
+  CheckMainThread();
+  return g_engine->CreateDocumentTab(std::string(page, length))->id();
+}
+
+void CallSendToDocument(int64_t tab, const char* data, size_t length, int binary) {
+  CheckMainThread();
+  g_engine->SendToDocument(tab, data, length, binary != 0);
+}
+
 void CallSetFirstWorkspace(const char* workspace) {
   CheckMainThread();
   g_engine->SetFirstWorkspace(workspace);
@@ -324,7 +335,7 @@ void CallSetZoom(int64_t tab, double factor) {
 
 void CallSetMuted(int64_t tab, int on) {
   CheckMainThread();
-  if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+  if (content::WebContents* contents = g_engine->Contents(tab)) {
     contents->SetAudioMuted(on != 0);
   }
 }
@@ -969,6 +980,8 @@ const PBEngineCalls* Engine::Calls() {
       .open_profile = CallOpenProfile,
       .create_tab = CallCreateTab,
       .create_internal_tab = CallCreateInternalTab,
+      .create_document_tab = CallCreateDocumentTab,
+      .send_to_document = CallSendToDocument,
       .set_first_workspace = CallSetFirstWorkspace,
       .erase_workspace = CallEraseWorkspace,
       .list_site_data = CallListSiteData,
@@ -1495,6 +1508,17 @@ PageTab* Engine::CreateInternalTab() {
              /*internal=*/true);
 }
 
+PageTab* Engine::CreateDocumentTab(std::string page) {
+  return Add(documents::Create(browser_context_, std::move(page)), std::string());
+}
+
+void Engine::SendToDocument(int64_t tab, const char* data, size_t length, bool binary) {
+  auto it = tabs_.find(tab);
+  if (it != tabs_.end()) {
+    documents::Send(it->second->contents(), data, length, binary);
+  }
+}
+
 PageTab* Engine::AdoptTab(std::unique_ptr<content::WebContents> contents) {
   const std::string workspace = WorkspaceOf(contents->GetSiteInstance());
   return Add(std::move(contents), workspace);
@@ -1589,7 +1613,7 @@ PageTab* Engine::Add(std::unique_ptr<content::WebContents> contents,
 #if BUILDFLAG(PB_EXTENSIONS)
   // Extensions run in every web tab: content scripts, messages, chrome.scripting. They are
   // the profile's, and none of ours is in its context.
-  if (Extensions::Get() && !raw->internal()) {
+  if (Extensions::Get() && !raw->internal() && !documents::Is(raw->contents())) {
     extensions::ExtensionsBrowserClient::Get()
         ->CreateExtensionWebContentsObserver(tab->contents());
   }
@@ -1653,6 +1677,10 @@ bool Engine::AskUnsaved(int64_t tab) {
 void Engine::LoadURL(int64_t tab, const char* url, bool from_app) {
   auto it = tabs_.find(tab);
   if (it == tabs_.end()) {
+    return;
+  }
+  if (documents::Is(it->second->contents())) {
+    documents::Load(it->second->contents(), url);
     return;
   }
   content::NavigationController::LoadURLParams params((GURL(url)));
@@ -1751,7 +1779,7 @@ content::WebContents* Engine::Contents(int64_t tab) const {
 
 content::WebContents* Engine::WebTabContents(int64_t tab) const {
   PageTab* t = this->tab(tab);
-  return t && !t->internal() ? t->contents() : nullptr;
+  return t && !t->internal() && !documents::Is(t->contents()) ? t->contents() : nullptr;
 }
 
 void Engine::ReloadBypassingCache(int64_t tab) {
@@ -1791,7 +1819,8 @@ double Engine::GetZoom(int64_t tab) {
 // ERR_BLOCKED_BY_CLIENT (docs/fragility.md, "A duplicated tab that failed to load").
 int64_t Engine::DuplicateTab(int64_t tab) {
   content::WebContents* contents = Contents(tab);
-  if (!contents) {
+  // A copy of a document's would have none of what holds it; Go opens the file again.
+  if (!contents || documents::Is(contents)) {
     return 0;
   }
   // The copy has the tab's SiteInstance, so it is in the same workspace.

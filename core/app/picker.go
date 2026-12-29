@@ -183,6 +183,8 @@ func (p *Picker) OSBindings(byTitle map[string]engine.Key) { p.commands.OSBindin
 
 func (p *Picker) ShellMessage(engine.WindowID, []byte)          {}
 func (p *Picker) PageMessage(engine.TabID, engine.Page, []byte) {}
+
+func (p *Picker) DocumentMessage(engine.TabID, []byte, bool, int64) {}
 func (p *Picker) NavigationStarting(engine.TabID, int64, string) engine.Navigation {
 	return engine.NavigationBlock
 }

@@ -292,7 +292,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         b.addView(FaviconView(context, palette, 32f).apply { set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         if (soundOf(tab).isNotEmpty()) b.addView(SoundButton(context, palette, tab, true) { on.mute(tab) }, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
         c.addView(b, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8); marginEnd = dp(8) })
-        c.addView(host(palette, tab.optString("url").let { if (it.isEmpty()) "New tab" else hostOf(it) }), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
+        c.addView(host(palette, if (tab.optBoolean("document")) "File" else tab.optString("url").let { if (it.isEmpty()) "New tab" else hostOf(it) }), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         // A tab, to a screen reader and the driver: its label, selected while active.
         c.contentDescription = name
         c.isSelected = id == active

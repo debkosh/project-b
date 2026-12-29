@@ -159,6 +159,8 @@ type Manager struct {
 	// openHere opens an address in a new tab of the app's own: Open's way for a file the
 	// engine shows itself (ShowsItself).
 	openHere func(address string)
+	// openDocument shows a file in the app's document viewer, and says whether it could.
+	openDocument func(path, name string) bool
 
 	offered bool
 
@@ -260,6 +262,10 @@ func (m *Manager) Streams(f streams.Fetcher, workspaceOf func(engine.TabID) stri
 // at the address it gives. Set as the app starts; until then every file goes to the OS.
 func (m *Manager) OpenHere(open func(address string)) { m.openHere = open }
 
+// OpenDocument is how Open opens a file the document viewer shows (docs/documents.md). One it can't
+// open goes to the OS, as any other does.
+func (m *Manager) OpenDocument(open func(path, name string) bool) { m.openDocument = open }
+
 // shownHere are the files the engine shows itself, by extension: pages, images and plain
 // text. Open opens these in a tab of the app's own, and everything else, a zip or a document,
 // in the OS's app for it (oskit/open). Not a PDF: the engine has no viewer, and a tab on one
@@ -273,9 +279,9 @@ var shownHere = map[string]bool{
 // ShowsItself says whether the engine shows a file of this name itself.
 func ShowsItself(name string) bool { return shownHere[strings.ToLower(filepath.Ext(name))] }
 
-// addressOf is a file's address for a tab: a phone's content:// copy as it is, a path as a
+// AddressOf is a file's address for a tab: a phone's content:// copy as it is, a path as a
 // file:// URL.
-func addressOf(path string) string {
+func AddressOf(path string) string {
 	if strings.HasPrefix(path, "content://") {
 		return path
 	}
@@ -668,11 +674,21 @@ func (m *Manager) Updated(d engine.Download) int {
 // is taken, and lists it as a finished download that from says what it is, with the
 // system's notice of a finished download. It returns its id in the list.
 func (m *Manager) Keep(src, from string) (int, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return 0, err
+	}
+	defer in.Close()
+	return m.KeepAs(src, in, from)
+}
+
+// KeepAs is Keep for a file the app has in hand: in is written into the folder as name.
+func (m *Manager) KeepAs(name string, in io.Reader, from string) (int, error) {
 	if err := os.MkdirAll(m.dir, 0o755); err != nil {
 		return 0, err
 	}
-	path := m.free(cleanName(src))
-	size, err := copyFile(src, path)
+	path := m.free(cleanName(name))
+	size, err := writeNew(in, path)
 	if err != nil {
 		return 0, err
 	}
@@ -687,12 +703,7 @@ func (m *Manager) Keep(src, from string) (int, error) {
 	return it.ID, nil
 }
 
-func copyFile(src, dst string) (int64, error) {
-	in, err := os.Open(src)
-	if err != nil {
-		return 0, err
-	}
-	defer in.Close()
+func writeNew(in io.Reader, dst string) (int64, error) {
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return 0, err
@@ -810,8 +821,11 @@ func (m *Manager) Act(id int, action string) {
 	case "open":
 		if it.State == "done" {
 			it.when(func(path string) {
+				if m.openDocument != nil && strings.EqualFold(filepath.Ext(it.Name), ".pdf") && m.openDocument(path, it.Name) {
+					return
+				}
 				if m.openHere != nil && ShowsItself(it.Name) {
-					m.openHere(addressOf(path))
+					m.openHere(AddressOf(path))
 					return
 				}
 				m.sys.OpenFile(path)
