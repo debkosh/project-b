@@ -4,7 +4,8 @@
 #   VNC server and no window, logging to a new vm-<time>.log that vm.log points at. Renices the
 #   VM's host process, found by its disk, to 15 so the emulators beside it aren't starved, and
 #   closes the Screen Sharing window that `tart run --vnc` opens by itself (only that one).
-# stop: shuts the VM down; the job ends with it.
+# stop: writes the VM's disk out, as tart's stop can lose the last seconds of it, and shuts the VM
+#   down; the job ends with it.
 # State (ssh key, vncdo venv, logs) lives in $PB_LINUX, outside the repo.
 VM=pb-ubuntu
 PB_LINUX=${PB_LINUX:-$HOME/PW_TOOLS/project-b-linux}
@@ -31,7 +32,7 @@ start)
   for i in $(seq 60); do "$0" ssh true 2>/dev/null && break; sleep 2; done
   "$TART" ip $VM
   ;;
-stop) "$TART" stop $VM ;;
+stop) "$0" ssh sync; "$TART" stop $VM ;;
 ssh) shift; exec ssh "${ssh_opts[@]}" admin@"$("$TART" ip $VM)" "$@" ;;
 vnc)
   shift
@@ -39,5 +40,5 @@ vnc)
   pass=${url#vnc://:}; pass=${pass%@*}; port=${url##*:}
   "$PB_LINUX/venv/bin/vncdo" -s "127.0.0.1::$port" -p "$pass" "$@" 2>&1 | grep -v -i -E 'tripledes|encryptor'
   ;;
-*) sed -n '2,9p' "$0"; exit 2 ;;
+*) sed -n '2,10p' "$0"; exit 2 ;;
 esac
