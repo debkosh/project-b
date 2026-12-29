@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -586,7 +587,10 @@ func TestAStreamWhoseLinkExpiredSaysSoWithNoRetry(t *testing.T) {
 		r.mu.Lock()
 		again := r.asked
 		r.mu.Unlock()
-		if got := r.row(); got.State != "failed" || got.Reason != "expired" || len(again) != 0 {
+		// Pieces already on their way beside the failed one may come in after it. A retry would ask
+		// for the list or for the failed piece again.
+		retried := slices.ContainsFunc(again, func(path string) bool { return path == "/ts/index.m3u8" || path == "/ts/piece2.ts" })
+		if got := r.row(); got.State != "failed" || got.Reason != "expired" || retried {
 			t.Fatalf("%d: Retry of an expired link asked for %v: %+v", status, again, got)
 		}
 		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
