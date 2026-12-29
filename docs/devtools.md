@@ -7,37 +7,53 @@ invent nothing here; where we differ from Chrome it is said below, with the reas
 `tools/fetch-test-tools.sh` fetches. The rest of
 what developer tools could be here is in [research/devtools.md](research/devtools.md).
 
-## The window
+## The tools' tab
 
 View › Developer › Developer Tools, Option+Cmd+I, opens Chromium's own tools for the tab in
-front, in a window of theirs, on the Mac. The owner, 2026-12-26: "Lets keep things most simple and
-decoupled for now but we need devtools..." So there is a window and nothing more: no docking.
+front, on the Mac, in a tab of ours in a split on its right. The owner, 2026-12-28: "why cannot we
+use a devtool as a tab and just split them and keep them in one groups like any other tab.. that
+way devtools is just a tab which has selected a tab for the devtooling and that tab can change the
+urls and its still foloows it". Before that they were in a window of their own (2026-12-26).
 
-- **Go** has the action, `dev.tools`, and no shell knows of it. It is grey, and its key does
-  nothing, on our own pages. A site can't take the key.
-- **The engine** opens the window (`engine/browser/devtools_window.cc`, `devtools_window_mac.mm`).
-  The screens are the ones packed with the app, at `devtools://devtools/`, in our own pages'
-  context: a tab, an extension's page included, finds nothing at that address, and only the packed
-  screens are given the connection. They reach the tab inside the app. No port is opened.
-- **One window a tab.** Asked for again, it comes forward. It stays with the tab from page to page
-  and goes with it; Cmd+W and its close button close it alone. In a split it is for the active half.
+- **Go** has one fact more on the tab, `Tools`, the tab it is for (`core/tabs/tools.go`). All else
+  is what every tab has: it is in that tab's workspace and group, and can be dragged, split, moved
+  and closed. Chromium's own docking is not used.
+- **It follows its tab** from page to page, is named after it ("Tools: " and its title, or the
+  name it was given), and closes with it, wherever it is.
+  Closed alone, the tab gets the room. Taken to another window, or to a workspace that shares its
+  sites, the tab has its tools beside it there; where its page opens again as a new tab, they
+  close with the old one.
+- **Reload in it reloads the page,** by the key, the bar's button and the tab's menu, as in Chrome;
+  the tools stay.
+- **Asked for again,** the tools' tab already open for that tab is shown, in its own window. That is
+  a shortcut and no rule: Duplicate Tab makes a second, and both work.
+- **Not kept.** They don't come back after a restart, nor in Recently Closed.
+- **The engine** makes that tab (`create_tools`) and carries the messages between the screens and
+  the page (`engine/browser/devtools_screens.cc`). The screens are the ones packed with the app, at
+  `devtools://devtools/`, in our own pages' context, and reach the tab inside the app. No port is
+  opened.
+- **Who can reach them.** A web tab, an extension's page included, finds nothing at that address,
+  and Go lets no tab but the tools' own go there, and theirs go nowhere else: any other address in
+  it opens as a web tab beside. The connection goes only to the packed screens in a tab the engine
+  made for tools. A site can't take the key. Extensions don't see the tab, as any of ours.
 - **Inspect**, the last row of a page's own menu, opens them on what was pressed, or shows it in
   those open. The engine remembers the frame and the place of a tab's last menu, and content does
-  the rest (`DevToolsAgentHost::InspectElement`). Our own pages have no such row.
+  the rest (`DevToolsAgentHost::InspectElement`). Our own pages have no such row, and no tools.
 - **Colours:** Chromium's plain ones, light or dark as the app is. The screens ask for the
   browser's at `devtools://theme/colors.css` and draw no theme until something answers.
 - **A tab with them open** doesn't go to sleep (`tab_sleep.cc`).
-- **Closing:** as a window lets go of its tab, content asks what each page is, which looks in the
-  list of windows. So a window leaves the list before it is destroyed; the first build crashed at
-  quit for want of that.
+- **Closing:** as the screens let go of their tab, content asks what each page is, so they do it
+  while their own page is still whole (`WebContentsDestroyed`), and all at once as the app ends.
+- **With another engine** the tab, its split, group and key stay as they are; the screens and their
+  connection to the page are Chromium's.
 
-Not built: saving a file from them, their settings after the app quits, their zoom, docking,
-Linux and the phone.
+Not built: the phone-size preview, which needs Chromium's docking; saving a file from them, their
+settings after the app quits, their zoom, Linux and the phone.
 
 The messages follow content_shell's `shell_devtools_bindings.cc`, which each Chromium bump
 compares ([chromium-upgrade.md](chromium-upgrade.md)). `tools/drive_first_app.py devtools` checks
-the window in the real app, and that no page, typed address or other app's link gets the tools at their
-address; `tools/drive_extensions.py tools_address` checks an extension.
+the tab in the real app, and that no page, typed address, saved session or other app's link gets the
+tools at their address; `tools/drive_extensions.py tools_address` checks an extension.
 
 ## Switches
 
@@ -63,7 +79,7 @@ doesn't refuse it either, below).
 - **Tabs** are what Chrome's tabs are: a `tab` target over a `page` target.
 - **The shell** is no tab (`ShouldReportAsTabTarget` false) and its type is `other`,
   so ChromeDriver, which drives `page` targets, never picks it. It is otherwise an
-  ordinary target: listed, and attachable like any frame. A developer tools window is the same. Chrome treats the frame of
+  ordinary target: listed, and attachable like any frame. A tab for developer tools is the same. Chrome treats the frame of
   its own WebUI browser the same way, under the type `browser_ui`.
 - **New targets**: `Target.createTarget` and `/json/new` open a tab the way a link with
   `target=_blank` does: the adapter makes it, Go hears of it before its first navigation

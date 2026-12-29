@@ -221,9 +221,8 @@ source_set("browser") {
   sources = engine_browser_sources + engine_desktop_browser_sources
   if (is_mac) {
     sources += [
-      "browser/devtools_window.cc",
-      "browser/devtools_window.h",
-      "browser/devtools_window_mac.mm",
+      "browser/devtools_screens.cc",
+      "browser/devtools_screens.h",
       "browser/driver_mac.mm",
       "browser/mac_app.h",
       "browser/mac_app.mm",

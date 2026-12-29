@@ -334,11 +334,10 @@ void Run(const std::string& line) {
       driver::SendKey(TheWindow(), {.character = std::u16string(1, c)});
     }
     Reply(id, "ok");
-  } else if (cmd == "key" || cmd == "toolskey") {
+  } else if (cmd == "key") {
     // enter, escape, tab, up, down, or modifiers and a key: cmd+<char>, ctrl+tab,
     // ctrl+shift+tab; then how many presses, 1 if not given, all in this one task, as
-    // presses come faster than the shell can answer the first. toolskey is for the developer
-    // tools window, which is none of Go's.
+    // presses come faster than the shell can answer the first.
     driver::Key key;
     int times = 1;
     if (parts.size() > 3) {
@@ -362,12 +361,6 @@ void Run(const std::string& line) {
       times = 0;
     }
     for (int i = 0; i < times; i++) {
-#if BUILDFLAG(IS_MAC)
-      if (cmd == "toolskey") {
-        driver::SendToolsKey(key);
-        continue;
-      }
-#endif
       driver::SendKey(TheWindow(), key);
     }
     Reply(id, "ok");
@@ -633,11 +626,6 @@ void Run(const std::string& line) {
   } else if (cmd == "crashshell") {
     Current()->shell->contents()->GetPrimaryMainFrame()->GetProcess()->Shutdown(1);
     Reply(id, "ok");
-#if BUILDFLAG(IS_MAC)
-  } else if (cmd == "toolsclose") {
-    driver::PressToolsClose();
-    Reply(id, "ok");
-#endif
   } else if (cmd == "close") {
     Reply(id, "ok");
     driver::PressClose(TheWindow());

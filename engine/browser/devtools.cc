@@ -23,7 +23,7 @@
 #include "net/socket/tcp_server_socket.h"
 #include "project_b/engine/browser/browser_main_parts.h"
 #include "project_b/engine/browser/devtools_session.h"
-#include "project_b/engine/browser/devtools_window.h"
+#include "project_b/engine/browser/devtools_screens.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/shell_page.h"
@@ -77,7 +77,7 @@ std::optional<uint16_t> ParsePort(std::string_view text) {
 
 bool IsShell(content::WebContents* web_contents) {
 #if BUILDFLAG(IS_MAC)
-  if (IsDevToolsWindow(web_contents)) {
+  if (IsDevTools(web_contents)) {
     return true;
   }
 #endif
@@ -173,7 +173,7 @@ void DevToolsManagerDelegate::Activate(content::DevToolsAgentHost* agent_host) {
   }
 }
 
-// The shell is no tab and no page, nor is a developer tools window, so ChromeDriver, which
+// The shell is no tab and no page, nor is a tab for developer tools, so ChromeDriver, which
 // drives pages, never picks one. Content calls everything else a page.
 std::string DevToolsManagerDelegate::GetTargetType(
     content::WebContents* web_contents) {

@@ -156,7 +156,7 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 		return err
 	}
 	for _, w := range a.Tabs.BrowserWindows() {
-		if !slices.ContainsFunc(a.Tabs.AllIn(w), func(t tabs.Tab) bool { return t.Page != "" || t.Workspace != id }) {
+		if !slices.ContainsFunc(a.Tabs.AllIn(w), a.staysWithout(id)) {
 			a.Tabs.CreateIn(w, a.Workspaces.First())
 		}
 	}
@@ -190,6 +190,17 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 		timeline.Infof("workspace %s: deleted, and its sites erased from %s", workspaceName(id), workspaceStorage(a.dir, storage))
 	}
 	return nil
+}
+
+// staysWithout says which tabs stay as workspace id is deleted: those in others, and our own
+// pages, but for the developer tools of a tab that closes.
+func (a *App) staysWithout(id string) func(tabs.Tab) bool {
+	return func(t tabs.Tab) bool {
+		if on, ok := a.Tabs.Get(t.Tools); ok {
+			return on.Workspace != id
+		}
+		return t.Page != "" || t.Workspace != id
+	}
 }
 
 // shownWorkspace is a workspace as the shells and settings hear of it: with the tones of

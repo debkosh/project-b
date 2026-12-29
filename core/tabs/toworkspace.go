@@ -46,7 +46,7 @@ func (m *Manager) toWorkspace(id engine.TabID, workspace string) {
 	t, w := m.tabs[id], m.windowOf[id]
 	if m.sharedWith(id, workspace) {
 		// As when it closes there, a tab it leaves behind takes over from it, if one is.
-		win, next := m.windows[w], m.neighbour(id)
+		win, next, tools := m.windows[w], m.neighbour(id), m.besideTools(id)
 		if heir := m.leaveSplit(id); heir != 0 {
 			next = heir
 		}
@@ -58,6 +58,12 @@ func (m *Manager) toWorkspace(id engine.TabID, workspace string) {
 		t.Workspace = workspace
 		m.arrange(w)
 		m.listChanged()
+		// Its developer tools beside it go along, beside it still.
+		for _, x := range tools {
+			m.toWorkspace(x, workspace)
+			m.putBeside(x, id, Right)
+			m.listChanged()
+		}
 		return
 	}
 	u, pin := t.URL, t.Pin

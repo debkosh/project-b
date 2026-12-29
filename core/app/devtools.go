@@ -75,3 +75,13 @@ func (a *App) DevToolsCommand(method string, params []byte) (any, error) {
 	}
 	return nil, engine.ErrUnknownCommand
 }
+
+// openTools shows a tab's developer tools, with their window in front, as they may have been
+// taken to another.
+func (a *App) openTools(id engine.TabID) {
+	if x := a.Tabs.OpenTools(id); x != 0 {
+		if w := a.Tabs.WindowOf(x); w != a.Tabs.Front() {
+			a.Window.Request(w, engine.WindowFront)
+		}
+	}
+}

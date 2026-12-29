@@ -51,7 +51,7 @@
         .tabsIn(g.spaceId())
         .filter((t) => t.id !== go.active)
         .slice(0, 6)
-        .map((t) => ({ kind: 'tab', section: 'Tabs', tab: t, label: tabLabel(t), detail: g.hostOf(t.url), row: { kind: 'tab', tab: t.id } }));
+        .map((t) => ({ kind: 'tab', section: 'Tabs', tab: t, label: tabLabel(t), detail: t.page ? '' : g.hostOf(t.url), row: { kind: 'tab', tab: t.id } }));
     }
     // Curve's own order: words look among the tabs, history and actions first, so the
     // search Go puts first goes last when anything else matched, the actions just before it.

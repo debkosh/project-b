@@ -265,12 +265,20 @@ func (e *Engine) Run() {
 // the mock loads none of them.
 // webSchemes are the schemes a tab loads itself, ours, chrome:, among them; a link to any
 // other is an app's.
-var webSchemes = map[string]bool{"http": true, "https": true, "about": true, "data": true, "blob": true, "file": true, "javascript": true, "chrome": true}
+var webSchemes = map[string]bool{"http": true, "https": true, "about": true, "data": true, "blob": true, "file": true, "javascript": true, "chrome": true, "devtools": true}
 
-func (e *Engine) PageURL(p engine.Page) string { return "chrome://" + string(p) + "/" }
+func (e *Engine) PageURL(p engine.Page) string {
+	if p == engine.PageTools {
+		return "devtools://devtools/"
+	}
+	return "chrome://" + string(p) + "/"
+}
 
 func (e *Engine) OurPage(raw string) (engine.Page, bool) {
 	u, err := url.Parse(raw)
+	if err == nil && u.Scheme == "devtools" && u.Host == "devtools" {
+		return engine.PageTools, true
+	}
 	if err != nil || u.Scheme != "chrome" || u.Host == "" {
 		return "", false
 	}

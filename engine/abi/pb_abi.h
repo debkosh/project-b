@@ -672,10 +672,12 @@ typedef struct PBEngineCalls {
   // Prints a tab's page through the system's print panel, which has its own preview:
   // the Mac's as a sheet on its window, Android's print sheet on a phone.
   void (*print)(int64_t tab);
-  // Opens Chromium's developer tools for a web tab in a window of their own, or brings the
-  // tab's forward; it closes with the tab (docs/devtools.md). With inspect they show what the
-  // tab's last menu was opened on. Nothing for a tab of ours. The Mac only; nothing elsewhere.
-  void (*open_devtools)(int64_t tab, int inspect);
+  // Makes a hidden tab of ours, as create_internal_tab does, that shows Chromium's developer
+  // tools for a web tab once they are loaded in it (docs/devtools.md). They follow that tab
+  // from page to page. 0 for a tab of ours, and anywhere but the Mac.
+  int64_t (*create_tools)(int64_t tab);
+  // Has the tools open for a tab, or the next to open, show what its last menu was opened on.
+  void (*inspect_menu_target)(int64_t tab);
   // Copies what a tab's page shows now, scaled down to at most max_width pixels across,
   // never up, its shape kept, and keeps it as a JPEG, one per tab, until the next or the
   // tab closes. Our pages' context serves it at chrome://thumb/<tab>, any query ignored,

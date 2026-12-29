@@ -19,7 +19,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
 | `app.quit` Quit Project B | menu bar | **no** | `leaving_test.go`, `menu_test.go`, `barmenu_test.go`, `commands_test.go` and 4 more |
-| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `devtools_window_test.go`, `menu_test.go` and 32 more |
+| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `devtools_tab_test.go`, `menu_test.go` and 33 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.favorite` Add to Favorites | menu bar, arshell | yes | `arshell.cjs`, `drive_first_app.py` |
@@ -40,7 +40,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `arshell.splitRemove` Separate Split | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `arshell.cjs` |
 | `bookmarks.show` Bookmark Manager | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, pbshell, tmshell, page:welcome, ui, mkshell | yes | `pages_test.go`, `big-profile.cjs`, `font-scale.cjs`, `pages-narrow.cjs` and 4 more |
 | `bookmarks.toggle` Bookmark This Page… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `pages_test.go`, `big-profile.cjs`, `pages-narrow.cjs`, `pages.cjs` |
-| `dev.tools` Developer Tools | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `devtools_window_test.go`, `drive_first_app.py` |
+| `dev.tools` Developer Tools | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `devtools_tab_test.go`, `drive_first_app.py` |
 | `dev.viewSource` View Source | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `app_test.go`, `drive_first_app.py` |
 | `downloads.show` Downloads | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, page:welcome, mkshell | yes | `download_folder_settings_test.go`, `menu_test.go`, `pages_test.go`, `welcome_test.go` and 16 more |
 | `edit.copy` Copy | menu bar, keys (arshell, chrome, firefox, project-b), mnshell, ui | yes | `contextmenu_test.go`, `extension_menus_test.go`, `menu_test.go`, `barmenu_test.go` and 5 more |
@@ -163,7 +163,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `createWorkspace` | arshell, page:settings | yes | `app_test.go`, `lifecycle_test.go`, `pins_test.go`, `suggest_test.go` and 3 more |
 | `delete` | page:history | **no** | `pages_test.go` |
 | `deleteDownload` | page:downloads | **no** | `pages_test.go` |
-| `deleteWorkspace` | page:settings | **no** | `app_test.go`, `pins_test.go`, `shared_storage_test.go`, `pbshell-workspaces.cjs` |
+| `deleteWorkspace` | page:settings | **no** | `app_test.go`, `devtools_tab_test.go`, `pins_test.go`, `shared_storage_test.go` and 1 more |
 | `dismissCrash` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell | **no** | `crash-report.cjs` |
 | `dismissMissing` | page:settings | **no** | `settings_messages_test.go` |
 | `done` | page:welcome | **no** | `welcome_test.go` |

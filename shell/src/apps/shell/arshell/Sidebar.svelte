@@ -29,7 +29,8 @@
   let { onaddress, oncopy, onnew, onclosebar } = $props();
 
   const tab = $derived(activeTab(state));
-  const host = $derived(g.hostOf(tab.url) || tab.url);
+  // One of our own pages has a name, and no address to copy.
+  const host = $derived(tab.page ? tabLabel(tab) : g.hostOf(tab.url) || tab.url);
   // A site's address shows whole, its host in full ink and the rest muted, or the site's name
   // alone as a setting has it (docs/ux-guide.md, "The address at rest").
   const parts = $derived(tab.url ? shownParts(tab.url, !!state.prefs.addressSiteOnly) : null);
@@ -142,7 +143,7 @@
       {#if marked}<span class="marked" title={marked}><Icon name="warn" size={14} /></span>{/if}
       {#if parts}<span class="where"><AddressShown {parts} /></span>{:else}<span class="host">{host || 'Search or enter an address'}</span>{/if}
     </button>
-    {#if tab.url}
+    {#if tab.url && !tab.page}
       <span class="tools">
         <PasswordKey />
         <button class="g-icon" aria-label="Copy Address" title={hint('Copy Address', 'tab.copyAddress')} onclick={oncopy}><Icon name="link" /></button>

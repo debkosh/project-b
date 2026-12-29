@@ -70,7 +70,8 @@ static inline void call_show_download(const PBEngineCalls* c, int64_t id, const 
 static inline void call_find(const PBEngineCalls* c, int64_t tab, int32_t request, const char* text, int forward, int find_next) { c->find(tab, request, text, forward, find_next); }
 static inline void call_stop_finding(const PBEngineCalls* c, int64_t tab) { c->stop_finding(tab); }
 static inline void call_print(const PBEngineCalls* c, int64_t tab) { c->print(tab); }
-static inline void call_open_devtools(const PBEngineCalls* c, int64_t tab, int inspect) { c->open_devtools(tab, inspect); }
+static inline int64_t call_create_tools(const PBEngineCalls* c, int64_t tab) { return c->create_tools(tab); }
+static inline void call_inspect_menu_target(const PBEngineCalls* c, int64_t tab) { c->inspect_menu_target(tab); }
 static inline void call_set_page_script(const PBEngineCalls* c, int32_t world, const char* source) { c->set_page_script(world, source); }
 static inline int call_page_send(const PBEngineCalls* c, int32_t world, int64_t tab, const char* frame, const char* document, const char* kind, const char* json) {
 	return c->page_send(world, tab, frame, document, kind, json);
@@ -397,12 +398,11 @@ func (e *nativeEngine) Find(tab engine.TabID, request int, text string, forward,
 
 func (e *nativeEngine) StopFinding(tab engine.TabID) { C.call_stop_finding(e.calls, C.int64_t(tab)) }
 func (e *nativeEngine) Print(tab engine.TabID)       { C.call_print(e.calls, C.int64_t(tab)) }
-func (e *nativeEngine) OpenDevTools(tab engine.TabID, inspect bool) {
-	at := C.int(0)
-	if inspect {
-		at = 1
-	}
-	C.call_open_devtools(e.calls, C.int64_t(tab), at)
+func (e *nativeEngine) CreateTools(tab engine.TabID) engine.TabID {
+	return engine.TabID(C.call_create_tools(e.calls, C.int64_t(tab)))
+}
+func (e *nativeEngine) InspectMenuTarget(tab engine.TabID) {
+	C.call_inspect_menu_target(e.calls, C.int64_t(tab))
 }
 
 func (e *nativeEngine) SetPageScript(world int, source string) {
@@ -718,7 +718,17 @@ func (e *nativeEngine) SendToShell(w engine.WindowID, msg []byte) {
 }
 
 // Our pages are WebUI apps, each at chrome://<page>/.
-func (e *nativeEngine) PageURL(p engine.Page) string { return "chrome://" + string(p) + "/" }
+func (e *nativeEngine) PageURL(p engine.Page) string {
+	if p == engine.PageTools {
+		return toolsURL
+	}
+	return "chrome://" + string(p) + "/"
+}
+
+// toolsURL is Chrome's address for the developer tools packed with the engine. No can_dock:
+// the split they are in is ours. targetType=tab: they talk to the tab, and so stay with it
+// from page to page.
+const toolsURL = "devtools://devtools/bundled/devtools_app.html?targetType=tab"
 
 func (e *nativeEngine) OurPage(u string) (engine.Page, bool) { return ourPageOf(u) }
 
@@ -727,6 +737,9 @@ func (e *nativeEngine) ViewSourceURL(u string) string { return "view-source:" + 
 // ourPageOf is the page at a chrome:// address, as PageURL makes them: its host and
 // path, without the slash after.
 func ourPageOf(raw string) (engine.Page, bool) {
+	if raw == toolsURL {
+		return engine.PageTools, true
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "chrome" || u.Host == "" {
 		return "", false

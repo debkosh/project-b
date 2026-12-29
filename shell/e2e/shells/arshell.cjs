@@ -198,6 +198,14 @@ const { check, fire, regions, settle, until } = lib;
   check('Copy Address from the menu bar puts the page\'s address on the clipboard', await until(async () => (await regions()).clipboard === (await active()).url), (await regions()).clipboard);
   check('and says it copied', await until(async () => (await ui.locator('.ui-toast').textContent().catch(() => '')) === 'Address copied'));
 
+  // One of our own pages has its name there, and no address to copy.
+  const webTab = (await active()).id;
+  await fire('menu', 'app.settings');
+  check('Settings has its name in the address box', await until(async () => (await ui.getByRole('button', { name: 'Address bar, Settings' }).count()) === 1));
+  check('and no Copy Address', (await ui.getByRole('button', { name: 'Copy Address' }).count()) === 0);
+  await fire('menu', 'tab.close');
+  check('a page has both again', await until(async () => (await active()).id === webTab && (await ui.getByRole('button', { name: 'Copy Address' }).count()) === 1));
+
   // Spaces.
   const home = await frame();
   await ui.getByRole('button', { name: 'Space Work' }).click();

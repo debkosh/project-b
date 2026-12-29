@@ -362,7 +362,8 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 	case id == "page.print":
 		c.e.Print(m.Tab)
 	case id == "page.inspect":
-		c.e.OpenDevTools(m.Tab, true)
+		c.a.openTools(m.Tab)
+		c.e.InspectMenuTarget(m.Tab)
 	}
 }
 

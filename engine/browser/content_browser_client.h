@@ -104,7 +104,7 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
   std::unique_ptr<content::DevToolsManagerDelegate>
   CreateDevToolsManagerDelegate() override;
   // The developer tools' packed screens load as our pages do, from a source in our pages'
-  // context (devtools_window.cc).
+  // context (devtools_screens.cc).
   void GetAdditionalWebUISchemes(
       std::vector<std::string>* additional_schemes) override;
   // A page's passkey request goes to Go as a dialog with steps (docs/passkeys.md). A

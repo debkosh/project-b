@@ -29,6 +29,8 @@ type Tab struct {
 	// Page is the internal page one of our tabs shows, "settings", or "" for a web tab. It
 	// is given when the tab is made and never changes.
 	Page string `json:"page,omitempty"`
+	// Tools is the tab this one shows the developer tools for (tools.go), 0 for any other.
+	Tools engine.TabID `json:"tools,omitempty"`
 	// Workspace is the id of the workspace the tab is in: "" is the profile's own storage,
 	// Main's. It stays the same whichever window the tab is in, and changes only when the tab
 	// is taken to another (ToWorkspace). One of our tabs starts in that of the tab it was
@@ -429,6 +431,11 @@ func (m *Manager) frontMaybeChanged(was engine.WindowID) {
 func (m *Manager) RemoveWindow(w engine.WindowID) {
 	m.dropHeld(w)
 	for _, id := range slices.Concat(m.windows[w].order, m.windows[w].apps) {
+		for _, x := range m.toolsOf(id) {
+			if m.windowOf[x] != w {
+				m.close(x, false)
+			}
+		}
 		t := *m.tabs[id]
 		delete(m.tabs, id)
 		delete(m.certificates, id)
@@ -921,6 +928,7 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	if m.tabs[id] == nil || m.tabs[id].held {
 		return
 	}
+	m.closeTools(id)
 	w := m.windowOf[id]
 	if m.tabs[id].App != "" {
 		m.closeApp(id)
@@ -981,7 +989,9 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 		}
 	}
 	next := m.neighbour(id)
+	var tools []engine.TabID
 	if from != w {
+		tools = m.besideTools(id)
 		if heir := m.leaveSplit(id); heir != 0 {
 			next = heir
 		}
@@ -999,6 +1009,14 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 		f(id, from, i, w)
 	}
 	m.left(from, id, next, false)
+	// Its developer tools beside it go along, beside it still.
+	for _, x := range tools {
+		m.Move(x, w, slices.Index(win.order, id)+1)
+		m.SplitTab(x, id, Right)
+	}
+	if len(tools) > 0 {
+		m.Activate(id)
+	}
 }
 
 // detach takes a tab out of its window's lists, and says where it was in its order.
@@ -1207,15 +1225,17 @@ func (m *Manager) GoToHistory(id engine.TabID, index int) {
 
 // Reload reloads the active tab.
 func (m *Manager) Reload() {
-	if t := m.tabs[m.ActiveID()]; t != nil && t.URL != "" {
-		m.eng.Reload(m.ActiveID())
+	id := m.reloads(m.ActiveID())
+	if t := m.tabs[id]; t != nil && t.URL != "" {
+		m.eng.Reload(id)
 	}
 }
 
 // ReloadBypassingCache reloads the active tab without the cache.
 func (m *Manager) ReloadBypassingCache() {
-	if t := m.tabs[m.ActiveID()]; t != nil && t.URL != "" {
-		m.eng.ReloadBypassingCache(m.ActiveID())
+	id := m.reloads(m.ActiveID())
+	if t := m.tabs[id]; t != nil && t.URL != "" {
+		m.eng.ReloadBypassingCache(id)
 	}
 }
 
@@ -1233,9 +1253,17 @@ func (m *Manager) Duplicate() {
 	if t == nil {
 		return
 	}
-	id := m.eng.DuplicateTab(t.ID)
-	c := m.add(id, m.windowOf[t.ID])
-	c.URL, c.Workspace, c.Page, c.Name = t.URL, t.Workspace, t.Page, t.Name
+	var id engine.TabID
+	if t.Tools != 0 {
+		id = m.eng.CreateTools(t.Tools)
+		m.addTools(id, t.Tools, m.windowOf[t.ID])
+		m.tabs[id].Workspace, m.tabs[id].Name = t.Workspace, t.Name
+		m.loadURL(id, m.tabs[id].URL)
+	} else {
+		id = m.eng.DuplicateTab(t.ID)
+		c := m.add(id, m.windowOf[t.ID])
+		c.URL, c.Workspace, c.Page, c.Name = t.URL, t.Workspace, t.Page, t.Name
+	}
 	if t.Group != "" {
 		m.join(id, t.Group, t.ID)
 	}
@@ -1439,6 +1467,7 @@ func (m *Manager) Get(id engine.TabID) (Tab, bool) {
 
 // ReloadTab reloads one tab, with or without the cache.
 func (m *Manager) ReloadTab(id engine.TabID, bypassCache bool) {
+	id = m.reloads(id)
 	if m.tabs[id] == nil {
 		return
 	}
@@ -1619,8 +1648,10 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	} else if t.typed != nav {
 		t.typed = 0
 	}
+	ours, _ := m.eng.OurPage(u)
 	switch page := m.PageOf(u); {
-	case t.Page != "" && page == "":
+	case t.Tools != 0 && ours == engine.PageTools:
+	case t.Page != "" && (page == "" || t.Tools != 0):
 		m.OpenBeside(id, u)
 		return engine.NavigationElsewhere
 	case t.Page == "" && page != "":
@@ -1653,6 +1684,9 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	}
 	t.shownTitle, t.shownFavicon = t.Title, t.Favicon
 	t.Blocked, t.Title, t.Favicon, t.Progress = false, "", "", 0
+	if t.Tools != 0 {
+		m.nameTools(t)
+	}
 	m.changed(t)
 	return m.httpsAnswer(t, u)
 }
@@ -1782,7 +1816,7 @@ func (m *Manager) HandleTitleChanged(id engine.TabID, title string) {
 		title = ""
 	}
 	t := m.tabs[id]
-	if _, ok := m.waiting[id]; t == nil || ok || t.Title == title {
+	if _, ok := m.waiting[id]; t == nil || ok || t.Title == title || t.Tools != 0 {
 		return
 	}
 	t.Title = title
@@ -1938,6 +1972,11 @@ func (m *Manager) changed(t *Tab) {
 	t.Certificate = m.certificateFor(t)
 	for _, f := range m.onChanged {
 		f(*t)
+	}
+	for _, x := range m.toolsOf(t.ID) {
+		if m.nameTools(m.tabs[x]) {
+			m.changed(m.tabs[x])
+		}
 	}
 }
 

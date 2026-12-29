@@ -5765,10 +5765,10 @@ if (typeof DevToolsHost === 'undefined' && document.body?.id !== '-blink-dev-too
 
 
 def devtools_checks():
-    """Developer Tools opens Chromium's own for the tab, in a window of theirs (docs/devtools.md):
-    one window for each tab, showing that tab's page. Its Cmd+W and its close button close it
-    alone, closing the tab closes it, and the app ends cleanly with two of them open: the first
-    build crashed there. The Mac only."""
+    """Developer Tools opens Chromium's own for the tab, in a tab of ours beside it
+    (docs/devtools.md): they follow that tab from page to page, are shown again when asked for
+    again, close alone and with their tab, go along with it to another window, and the app
+    ends cleanly with two of them open. The Mac only."""
     if sys.platform != "darwin":
         return
     profile = tempfile.mkdtemp(prefix="pb-profile-")
@@ -5786,26 +5786,61 @@ def devtools_checks():
                 return last == want
             time.sleep(0.1)
 
+    def tab_for(tab):
+        """The tools' tabs Go has for a tab."""
+        return [t for t in tabs_of(app)["tabs"] if t.get("tools") == tab]
+
+    def soon(what, timeout=10):
+        deadline = time.time() + timeout
+        while not what() and time.time() < deadline:
+            time.sleep(0.1)
+        return what()
+
+    side_by_side = lambda *want: soon(lambda: sorted(v["tab"] for v in json.loads(app.cmd("visible"))) == sorted(want))
+
     first = open_in(app, "", PAGES + "tools-one")
     send({"t": "run", "text": "dev.tools"})
-    check("Developer Tools opens a window that shows the page", tools(["one"]), last)
+    check("Developer Tools opens a tab that shows the page's", tools(["one"]) and len(tab_for(first)) == 1, last)
+    theirs = tab_for(first)[0]["id"]
+    check("beside its tab, both in sight", side_by_side(first, theirs), app.cmd("visible"))
+    rects = {v["tab"]: v["frame"] for v in json.loads(app.cmd("visible"))}
+    check("on its right", rects[first][0] < rects[theirs][0], rects)
+    check("named after the page", soon(lambda: tab_for(first)[0]["title"] == "Tools: One"), tab_for(first))
+    send({"t": "activateTab", "id": first})
     send({"t": "run", "text": "dev.tools"})
-    time.sleep(0.5)
-    check("asked again, it is the same window", tools(["one"]), last)
-    app.cmd("toolskey", "cmd+w")
+    check("asked again, it is the same tab, shown", soon(lambda: tabs_of(app)["active"] == theirs) and len(tab_for(first)) == 1 and tools(["one"]), tabs_of(app))
+
+    send({"t": "activateTab", "id": first})
+    visit(app, PAGES + "tools-two")
+    check("the tab goes on to another page, and they show that one", tools(["two"]) and [t["id"] for t in tab_for(first)] == [theirs], last)
+    check("and are named after it", soon(lambda: tab_for(first)[0]["title"] == "Tools: Two"), tab_for(first))
+    visit(app, PAGES + "tools-one")
+    tools(["one"])
+
+    # A reload in the tools is the page's, once, and they stay as they are (docs/devtools.md).
+    send({"t": "activateTab", "id": theirs})
+    app.js("(window.pbStays=1,1)", tab=theirs)
+    asked = lambda: Pages.seen.count("127.0.0.1/tools-one")
+    for how, go in (("Cmd+R", lambda: app.cmd("key", "cmd+r")), ("Shift+Cmd+R", lambda: app.cmd("key", "cmd+shift+r")), ("the bar's Reload", lambda: click(app, "button[aria-label=Reload]"))):
+        n = asked()
+        go()
+        soon(lambda: asked() > n)
+        time.sleep(1.5)  # A second one would come by then.
+        check(f"{how} in the tools reloads their page, once", asked() == n + 1, asked() - n)
+    check("and the tools stay as they were", app.js("window.pbStays", tab=theirs) == 1 and tools(["one"]) and tabs_of(app)["active"] == theirs, last)
+
+    app.cmd("key", "cmd+w")
     check("Cmd+W in it closes it", tools([]), last)
-    check("and leaves the tab", first in [t["id"] for t in tabs_of(app)["tabs"]])
+    check("and leaves the tab, with the whole room", side_by_side(first) and [t["id"] for t in tabs_of(app)["tabs"] if t["id"] == first] == [first], app.cmd("visible"))
     send({"t": "run", "text": "dev.tools"})
     check("it opens again", tools(["one"]), last)
-    app.cmd("toolsclose")
-    check("and its close button closes it", tools([]) and first in [t["id"] for t in tabs_of(app)["tabs"]], last)
-    send({"t": "run", "text": "dev.tools"})
-    tools(["one"])
+
     second = open_in(app, "", PAGES + "tools-two")
     send({"t": "run", "text": "dev.tools"})
-    check("another tab has a window of its own", tools(["one", "two"]), last)
+    check("another tab has its own", tools(["one", "two"]) and len(tab_for(second)) == 1, last)
     send({"t": "closeTab", "id": second})
-    check("closing a tab closes its own alone", tools(["one"]), last)
+    check("closing a tab closes its own alone", tools(["one"]) and len(tab_for(first)) == 1, last)
+
     open_in(app, "", PAGES + "tools-two")
     send({"t": "run", "text": "dev.tools"})
     check("two are open as the app ends", tools(["one", "two"]), last)
@@ -5824,7 +5859,7 @@ def inspect_checks():
     ask = """(() => { let s = ''; const f = (n) => { if (n.tagName === 'LI' && n.classList.contains('selected')) s += n.textContent; if (n.shadowRoot) f(n.shadowRoot); n.childNodes.forEach(f); }; f(document.body); return s })()"""
 
     def selected():
-        """What each open tools window has selected among its elements."""
+        """What each open tools tab has selected among its elements."""
         said = []
         for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list")):
             if t["url"].startswith(TOOLS):
@@ -5833,9 +5868,12 @@ def inspect_checks():
                 page.close()
         return said
 
-    visit(app, PAGES + "tools-inspect")
+    tab = open_in(app, "", PAGES + "tools-inspect")
     for element, words, how in (("#pick", "Pick this", "opens the tools with what was pressed selected"), ("#above", "Above", "shows another in those open"),
                                 ("#frame", "Inside the frame", "finds what was pressed in a frame")):
+        # The tools are a tab too, and in front once they open: the page is, for the press.
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'activateTab', 'id': tab}))}]),1)")
+        app.wait(f"!!document.querySelector({json.dumps(element)})", 10, page=True)
         page_click(app, element, "rightclick")
         app.wait(f"{rows}.length>0", 10)
         check("a page's menu ends with Inspect", app.js(f"{rows}.at(-1).textContent.trim()") == "Inspect", app.js(f"{rows}.map(e=>e.textContent.trim())"))
@@ -5848,9 +5886,10 @@ def inspect_checks():
 
 
 def devtools_address_checks():
-    """Nothing but the app's own window gets the developer tools at their address: not a page's
-    link, script, redirect or frame, not the address typed, a tab opened at it, or another app's
-    link. An extension is tried in tools/drive_extensions.py."""
+    """Nothing but the tab the app makes for them gets the developer tools at their address: not
+    a page's link, script, redirect or frame, not the address typed, a tab opened at it, another
+    app's link or a saved session, with the real ones open beside it or not. And theirs goes
+    nowhere else. An extension is tried in tools/drive_extensions.py."""
     if sys.platform != "darwin":
         return
     profile = tempfile.mkdtemp(prefix="pb-profile-")
@@ -5875,8 +5914,24 @@ def devtools_address_checks():
     deadline = time.time() + 20
     while not (real := tools_seen(port)) and time.time() < deadline:
         time.sleep(0.1)
-    check("the app's own window has them", len(real) == 1 and real[0][0].startswith(TOOLS), [u for u, _ in real])
-    app.cmd("toolsclose")
+    check("the app's own tab has them", len(real) == 1 and real[0][0].startswith(TOOLS), [u for u, _ in real])
+
+    # That tab, active, is given another address, and stays: a web tab beside it has it.
+    theirs = [t["id"] for t in tabs_of(app)["tabs"] if t.get("tools")]
+    send({"t": "navigate", "text": PAGES + "tools-two"})
+    deadline = time.time() + 10
+    while not (went := [t for t in tabs_of(app)["tabs"] if t["url"] == PAGES + "tools-two"]) and time.time() < deadline:
+        time.sleep(0.1)
+    check("an address given in the tools' tab opens in a web tab beside", len(went) == 1 and went[0]["id"] not in theirs and not went[0].get("page"), tabs_of(app))
+    check("and the tools stay", [t["id"] for t in tabs_of(app)["tabs"] if t.get("tools")] == theirs and len(tools_seen(port)) == 1, tabs_of(app))
+    # A page beside the open tools tries, with their very address.
+    full = TOOLS + "?targetType=tab"
+    app.js(f"(window.open('{full}'),1)", page=True, tapped=True)
+    app.js(f"(location.href='{full}',1)", page=True)
+    time.sleep(2)
+    check("a page beside them gets none of its own", len(tools_seen(port)) == 1 and [t["id"] for t in tabs_of(app)["tabs"] if t.get("tools")] == theirs, tabs_of(app))
+    send({"t": "closeTab", "id": theirs[0]})
+    deadline = time.time() + 10
     while tools_seen(port) and time.time() < deadline:
         time.sleep(0.1)
 
@@ -5914,6 +5969,17 @@ def devtools_address_checks():
         time.sleep(0.1)
     check("another app's link to them reaches the app", len(handed()) == before + 1)
     nothing("another app's link")
+    app.close()
+
+    # A session file that names them, as a fault or another program could leave it.
+    visit_url = PAGES + "tools-one"
+    file = os.path.join(profile, "session.json")
+    with open(file, "w") as f:
+        json.dump({"windows": [{"bounds": {"x": 100, "y": 100, "w": 1000, "h": 700}, "active": 0, "tabs": [{"url": full, "title": "One"}, {"url": visit_url, "title": "One"}]}]}, f)
+    app = App(profile, ["--remote-debugging-port=0"])
+    port = open(os.path.join(profile, "DevToolsActivePort")).read().split()[0]
+    check("a session that names them is read", len(tabs_of(app)["tabs"]) == 2, tabs_of(app))
+    nothing("a tab the session names them for")
     app.close()
 
 

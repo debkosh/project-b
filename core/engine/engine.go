@@ -93,6 +93,9 @@ type Page string
 // PagePicker is the picker's page.
 const PagePicker Page = "picker"
 
+// PageTools is Chromium's developer tools, in a tab for them (CreateTools).
+const PageTools Page = "devtools"
+
 // ShellPage is the page of the shell called id.
 func ShellPage(id string) Page { return Page("shell/" + id) }
 
@@ -425,10 +428,12 @@ type Engine interface {
 	// Print prints a tab's page through the system's print panel, over its window on a
 	// Mac and Android's print sheet on a phone, which have their own preview.
 	Print(tab TabID)
-	// OpenDevTools opens Chromium's developer tools for a web tab in a window of their own,
-	// or brings the tab's forward. The window goes with the tab. With inspect they show what
-	// the tab's last menu was opened on. A Mac's alone.
-	OpenDevTools(tab TabID, inspect bool)
+	// CreateTools makes a hidden tab of ours that shows Chromium's developer tools for a web
+	// tab, and loads them. They follow that tab from page to page. It is 0 where there are
+	// none, as anywhere but the Mac so far.
+	CreateTools(tab TabID) TabID
+	// InspectMenuTarget has every tools open for a tab show what its last menu was opened on.
+	InspectMenuTarget(tab TabID)
 	// CaptureThumbnail copies what a tab's page shows now, scaled down to at most maxWidth
 	// device pixels across, never up, and keeps it in the engine as the tab's picture
 	// until the next or the tab closes. Thumbnail follows once it is kept; a copy that

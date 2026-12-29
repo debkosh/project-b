@@ -56,7 +56,7 @@ export function tabMenu(tab) {
     items.push(...spaceItems(tab));
   }
   items.push(sep);
-  if (tab.url) items.push({ label: 'Copy Address', run: () => copy(tab.url), action: 'tab.copyAddress' });
+  if (tab.url && !tab.page) items.push({ label: 'Copy Address', run: () => copy(tab.url), action: 'tab.copyAddress' });
   items.push({ label: 'Close Tab', run: () => g.closeTab(tab), action: 'tab.close' });
   return items;
 }

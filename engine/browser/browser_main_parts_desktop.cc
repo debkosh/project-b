@@ -18,7 +18,7 @@
 #include "project_b/engine/browser/browser_context.h"
 #include "project_b/engine/browser/child_processes.h"
 #include "project_b/engine/browser/devtools.h"
-#include "project_b/engine/browser/devtools_window.h"
+#include "project_b/engine/browser/devtools_screens.h"
 #include "project_b/engine/browser/driver.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/tab_sleep.h"
@@ -153,7 +153,7 @@ void BrowserMainParts::WillRunMainMessageLoop(
 void BrowserMainParts::PostMainMessageLoopRun() {
   StopRemoteDebugging();
 #if BUILDFLAG(IS_MAC)
-  CloseDevToolsWindows();
+  DetachDevTools();
 #endif
   child_processes_.reset();
   Go().stop();

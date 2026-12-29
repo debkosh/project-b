@@ -1,6 +1,6 @@
 <script>
   import WindowButtons from '@/ui/WindowButtons.svelte';
-  import { activeTab, controlSpace, drag, send, shell, state } from '@/sdk/svelte.svelte.js';
+  import { activeTab, controlSpace, drag, send, shell, state, tabLabel } from '@/sdk/svelte.svelte.js';
   import { siteMark } from '@/sdk/sites.js';
   import { shownAddress, shownParts } from '@/names.js';
   import AddressShown from '@/ui/AddressShown.svelte';
@@ -15,7 +15,8 @@
   // Show Sidebar, the navigation, and the address in the middle. Its gaps drag the window.
   let { onaddress, oncopy } = $props();
   const tab = $derived(activeTab(state));
-  const host = $derived(g.hostOf(tab.url) || tab.url);
+  // One of our own pages has a name, and no address to copy.
+  const host = $derived(tab.page ? tabLabel(tab) : g.hostOf(tab.url) || tab.url);
   // A site's address shows whole, its host in full ink and the rest muted, or the site's name
   // alone as a setting has it (docs/ux-guide.md, "The address at rest").
   const parts = $derived(tab.url ? shownParts(tab.url, !!state.prefs.addressSiteOnly) : null);
@@ -30,7 +31,7 @@
   <span class="gap"></span>
   <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{said || 'empty'}" onclick={onaddress}>{#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}{#if parts}<span class="where"><AddressShown {parts} /></span>{:else}{host || 'Search or enter an address'}{/if}</button>
   <PasswordKey />
-  {#if tab.url}<button class="g-icon" aria-label="Copy Address" onclick={oncopy}><Icon name="link" /></button>{/if}
+  {#if tab.url && !tab.page}<button class="g-icon" aria-label="Copy Address" onclick={oncopy}><Icon name="link" /></button>{/if}
   <span class="gap"></span>
   <button class="g-icon" aria-label="New Tab" title={hint('New Tab', 'tab.new')} onclick={() => send({ t: 'newTab', workspace: g.spaceId() })}><Icon name="plus" /></button>
   <Downloads />

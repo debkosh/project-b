@@ -16,8 +16,9 @@ type fakeEngine struct {
 	next   engine.TabID
 	closed []engine.TabID
 	// reloads counts the reloads asked for; loads are the addresses loaded.
-	reloads int
-	loads   []string
+	reloads  int
+	reloaded []engine.TabID
+	loads    []string
 	// in is the workspace each tab was made in, by its id.
 	in map[engine.TabID]string
 	// ours are the tabs made in our pages' context.
@@ -35,11 +36,21 @@ func (f *fakeEngine) CreateInternalTab() engine.TabID {
 	return f.next
 }
 
+func (f *fakeEngine) CreateTools(engine.TabID) engine.TabID { return f.CreateInternalTab() }
+
 // PageURL and OurPage name our pages' addresses as the real engine does.
-func (f *fakeEngine) PageURL(p engine.Page) string { return "chrome://" + string(p) + "/" }
+func (f *fakeEngine) PageURL(p engine.Page) string {
+	if p == engine.PageTools {
+		return "devtools://devtools/"
+	}
+	return "chrome://" + string(p) + "/"
+}
 
 func (f *fakeEngine) OurPage(raw string) (engine.Page, bool) {
 	u, err := url.Parse(raw)
+	if err == nil && u.Scheme == "devtools" && u.Host == "devtools" {
+		return engine.PageTools, true
+	}
 	if err != nil || u.Scheme != "chrome" || u.Host == "" {
 		return "", false
 	}
@@ -73,7 +84,7 @@ func (f *fakeEngine) AskToCloseTab(id engine.TabID) bool {
 	return true
 }
 func (f *fakeEngine) LoadURL(_ engine.TabID, u string) { f.loads = append(f.loads, u) }
-func (f *fakeEngine) Reload(engine.TabID)              { f.reloads++ }
+func (f *fakeEngine) Reload(id engine.TabID)           { f.reloads++; f.reloaded = append(f.reloaded, id) }
 func (f *fakeEngine) GoBack(engine.TabID)              {}
 
 // work is the first workspace in the tests' list.

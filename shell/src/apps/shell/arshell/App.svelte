@@ -129,7 +129,8 @@
   }
 
   function openBar(mode) {
-    const url = mode === 'address' ? activeTab(go).url : '';
+    const tab = activeTab(go);
+    const url = mode === 'address' && !tab.page ? tab.url : '';
     g.ui.bar = { mode, text: url, typed: false, at: Date.now() };
     send({ t: 'focusShell' });
     // The bar takes the keyboard once it has drawn: the first time, the window is made in the

@@ -2,25 +2,29 @@ package mockengine
 
 import "projectb/engine"
 
-// OpenDevTools records the tab whose developer tools the app opened, and with inspect that
-// they were for what its menu was on.
-func (e *Engine) OpenDevTools(tab engine.TabID, inspect bool) {
+// CreateTools makes a tab of ours for a tab's developer tools, and records which it was for.
+func (e *Engine) CreateTools(tab engine.TabID) engine.TabID {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	e.inspected = append(e.inspected, tab)
-	if inspect {
-		e.inspectedAt = append(e.inspectedAt, tab)
-	}
+	e.mu.Unlock()
+	return e.CreateInternalTab()
 }
 
-// Inspected are the tabs whose developer tools the app opened, in order.
+// InspectMenuTarget records the tab whose tools were to show what its menu was on.
+func (e *Engine) InspectMenuTarget(tab engine.TabID) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.inspectedAt = append(e.inspectedAt, tab)
+}
+
+// Inspected are the tabs the app had developer tools made for, in order.
 func (e *Engine) Inspected() []engine.TabID {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return append([]engine.TabID(nil), e.inspected...)
 }
 
-// InspectedAt are the tabs whose developer tools the app opened on what a menu was on.
+// InspectedAt are the tabs whose tools were to show what a menu was on, in order.
 func (e *Engine) InspectedAt() []engine.TabID {
 	e.mu.Lock()
 	defer e.mu.Unlock()

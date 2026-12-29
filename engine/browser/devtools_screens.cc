@@ -1,7 +1,6 @@
-#include "project_b/engine/browser/devtools_window.h"
+#include "project_b/engine/browser/devtools_screens.h"
 
-#include <map>
-#include <optional>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -15,7 +14,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
-#include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -24,34 +22,27 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/url_constants.h"
 #include "ipc/constants.mojom.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/page_tab.h"
-#include "project_b/engine/browser/window.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
-#include "third_party/blink/public/common/input/web_input_event.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
 namespace project_b {
 
 namespace {
 
-// Chrome's address for the packed screens. No can_dock: they are in a window of their own.
-// targetType=tab: they talk to the tab, and so stay with it from page to page.
+// The packed screens. Go loads Chrome's address for them (core/cmd/lib, PageURL).
 constexpr char kHost[] = "devtools";
 constexpr char kColoursHost[] = "theme";
 constexpr std::string_view kBundled = "/bundled/";
-constexpr char kScreens[] =
-    "devtools://devtools/bundled/devtools_app.html?targetType=tab";
-
 // Chrome's (chrome/browser/devtools/devtools_ui_bindings.cc): a longer message goes in parts.
 constexpr size_t kMaxChunk = IPC::mojom::kChannelMaximumMessageSize / 4;
 
@@ -135,81 +126,22 @@ class ColoursDataSource : public content::URLDataSource {
   }
 };
 
-// What the person set in the screens, for every window until the app quits.
+// What the person set in the screens, for every tab of them until the app quits.
 base::DictValue& Preferences() {
   static base::NoDestructor<base::DictValue> preferences;
   return *preferences;
 }
 
-// One window: the screens, and what goes between them and the tab. The messages are
-// content_shell's (content/shell/browser/shell_devtools_bindings.cc).
-class DevToolsWindow : public content::WebContentsDelegate,
-                       public content::WebContentsObserver,
-                       public content::DevToolsAgentHostClient {
+// One tab's screens, and what goes between them and the tab they are for. It lives as long as
+// their page's contents. The messages are content_shell's
+// (content/shell/browser/shell_devtools_bindings.cc).
+class DevToolsScreens : public content::WebContentsObserver,
+                        public content::WebContentsUserData<DevToolsScreens>,
+                        public content::DevToolsAgentHostClient {
  public:
-  explicit DevToolsWindow(content::WebContents* inspected)
-      : inspected_(this, inspected) {
-    content::BrowserContext* context = Engine::Get()->pages_context();
-    content::URLDataSource::Add(context, std::make_unique<ScreensDataSource>());
-    content::URLDataSource::Add(context, std::make_unique<ColoursDataSource>());
-    screens_ = content::WebContents::Create(
-        content::WebContents::CreateParams(context));
-    screens_->SetDelegate(this);
-    Observe(screens_.get());
-    frame_ = DevToolsFrame::Create(
-        screens_.get(),
-        base::BindOnce(&DevToolsWindow::Close, base::Unretained(this)));
-    ShowTitle();
-    screens_->GetController().LoadURLWithParams(
-        content::NavigationController::LoadURLParams(GURL(kScreens)));
-    BringToFront();
-  }
-  DevToolsWindow(const DevToolsWindow&) = delete;
-  DevToolsWindow& operator=(const DevToolsWindow&) = delete;
-
-  ~DevToolsWindow() override {
-    Detach();
-    Observe(nullptr);
-    frontend_host_.reset();
-    screens_->SetDelegate(nullptr);
-    frame_.reset();
-  }
-
-  content::WebContents* screens() const { return screens_.get(); }
-  void SetTheme(int theme) { frame_->SetTheme(theme); }
-
-  void BringToFront() {
-    frame_->BringToFront();
-    screens_->Focus();
-  }
-
- private:
-  // The tab's page: the window is titled after it, and goes with it.
-  class Inspected : public content::WebContentsObserver {
-   public:
-    Inspected(DevToolsWindow* window, content::WebContents* contents)
-        : content::WebContentsObserver(contents), window_(window) {}
-
-   private:
-    void TitleWasSet(content::NavigationEntry* entry) override {
-      window_->ShowTitle();
-    }
-    void DidFinishNavigation(content::NavigationHandle* handle) override {
-      window_->ShowTitle();
-    }
-    void WebContentsDestroyed() override { window_->Close(); }
-
-    const raw_ptr<DevToolsWindow> window_;
-  };
-
-  void ShowTitle() {
-    if (content::WebContents* page = inspected_.web_contents()) {
-      frame_->SetTitle(base::StrCat({u"Developer Tools: ", page->GetTitle()}));
-    }
-  }
-
-  // It may be asked from inside an event of its own or the tab's, so it goes on a later task.
-  void Close();
+  DevToolsScreens(const DevToolsScreens&) = delete;
+  DevToolsScreens& operator=(const DevToolsScreens&) = delete;
+  ~DevToolsScreens() override = default;
 
   void Detach() {
     if (agent_host_) {
@@ -218,9 +150,17 @@ class DevToolsWindow : public content::WebContentsDelegate,
     }
   }
 
+ private:
+  friend content::WebContentsUserData<DevToolsScreens>;
+
+  DevToolsScreens(content::WebContents* screens, content::WebContents* inspected)
+      : content::WebContentsObserver(screens),
+        content::WebContentsUserData<DevToolsScreens>(*screens),
+        inspected_(inspected->GetWeakPtr()) {}
+
   void Attach() {
     Detach();
-    if (content::WebContents* page = inspected_.web_contents()) {
+    if (content::WebContents* page = inspected_.get()) {
       agent_host_ = content::DevToolsAgentHost::GetOrCreateForTab(page);
       agent_host_->AttachClient(this);
     }
@@ -228,7 +168,7 @@ class DevToolsWindow : public content::WebContentsDelegate,
 
   // Runs DevToolsAPI's method in the screens.
   void Call(const char* method, base::ListValue args) {
-    content::RenderFrameHost* frame = screens_->GetPrimaryMainFrame();
+    content::RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
     frame->AllowInjectingJavaScript();
     frame->ExecuteJavaScriptMethod(u"DevToolsAPI", base::ASCIIToUTF16(method),
                                    std::move(args), base::NullCallback());
@@ -286,9 +226,9 @@ class DevToolsWindow : public content::WebContentsDelegate,
     } else if (*method == "reattach") {
       Attach();
     } else if (*method == "bringToFront") {
-      BringToFront();
+      AskGo(&content::WebContentsDelegate::ActivateContents);
     } else if (*method == "closeWindow") {
-      Close();
+      AskGo(&content::WebContentsDelegate::CloseContents);
     } else if (*method == "openInNewTab") {
       if (text) {
         OpenTab(GURL(*text));
@@ -298,9 +238,24 @@ class DevToolsWindow : public content::WebContentsDelegate,
     Answer(message.FindInt("id").value_or(0), std::move(answer));
   }
 
+  // Asks Go to show or close the screens' tab, as a page's own asks reach it, on a later task,
+  // as this is inside a message of theirs.
+  void AskGo(void (content::WebContentsDelegate::*ask)(content::WebContents*)) {
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<content::WebContents> screens,
+               void (content::WebContentsDelegate::*ask)(content::WebContents*)) {
+              if (screens && screens->GetDelegate()) {
+                (screens->GetDelegate()->*ask)(screens.get());
+              }
+            },
+            web_contents()->GetWeakPtr(), ask));
+  }
+
   // A link in the screens opens as a tab, in the workspace of the tab they are for.
   void OpenTab(const GURL& url) {
-    content::WebContents* page = inspected_.web_contents();
+    content::WebContents* page = inspected_.get();
     PageTab* opener = page ? Engine::Get()->tab(hooks::TabOf(page)) : nullptr;
     if (!opener || !url.SchemeIsHTTPOrHTTPS()) {
       return;
@@ -322,7 +277,7 @@ class DevToolsWindow : public content::WebContentsDelegate,
     if (IsScreens(handle->GetURL())) {
       frontend_host_ = content::DevToolsFrontendHost::Create(
           handle->GetRenderFrameHost(),
-          base::BindRepeating(&DevToolsWindow::OnMessage,
+          base::BindRepeating(&DevToolsScreens::OnMessage,
                               base::Unretained(this)));
     }
   }
@@ -332,19 +287,10 @@ class DevToolsWindow : public content::WebContentsDelegate,
     }
   }
 
-  // content::WebContentsDelegate. Go hears no key first here; one the screens don't use goes
-  // to the menu bar, but for the one that closes a window, which means this one.
-  bool HandleKeyboardEvent(content::WebContents* source,
-                           const input::NativeWebKeyboardEvent& event) override {
-    const int held =
-        event.GetModifiers() & blink::WebInputEvent::kKeyModifiers;
-    if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
-        event.windows_key_code == ui::VKEY_W &&
-        held == blink::WebInputEvent::kMetaKey) {
-      Close();
-      return true;
-    }
-    return Window::HandleUnhandledKey(event);
+  // Before the page goes: as a client leaves, content asks what each page is (IsDevTools).
+  void WebContentsDestroyed() override {
+    Detach();
+    frontend_host_.reset();
   }
 
   // content::DevToolsAgentHostClient:
@@ -362,84 +308,39 @@ class DevToolsWindow : public content::WebContentsDelegate,
                .Append(base::NumberToString(at ? 0 : text.size())));
     }
   }
+  // The tab they are for has gone, and Go closes theirs.
   void AgentHostClosed(content::DevToolsAgentHost* agent_host) override {
     agent_host_ = nullptr;
-    Close();
   }
 
-  Inspected inspected_;
-  std::unique_ptr<content::WebContents> screens_;
-  std::unique_ptr<DevToolsFrame> frame_;
+  const base::WeakPtr<content::WebContents> inspected_;
   std::unique_ptr<content::DevToolsFrontendHost> frontend_host_;
   scoped_refptr<content::DevToolsAgentHost> agent_host_;
-  base::WeakPtrFactory<DevToolsWindow> weak_factory_{this};
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 
-// The open windows, by the tab's page. A page that has gone is a key until its window has.
-using Windows =
-    std::map<const content::WebContents*, std::unique_ptr<DevToolsWindow>>;
-Windows& All() {
-  static base::NoDestructor<Windows> windows;
-  return *windows;
-}
-
-void DevToolsWindow::Close() {
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(
-                     [](base::WeakPtr<DevToolsWindow> self) {
-                       for (auto it = All().begin(); self && it != All().end(); ++it) {
-                         if (it->second.get() == self.get()) {
-                           // Out of the list first, as in CloseDevToolsWindows.
-                           auto closing = All().extract(it);
-                           return;
-                         }
-                       }
-                     },
-                     weak_factory_.GetWeakPtr()));
-}
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DevToolsScreens);
 
 }  // namespace
 
-void OpenDevToolsWindow(content::WebContents* inspected) {
-  auto it = All().find(inspected);
-  if (it != All().end()) {
-    it->second->BringToFront();
-    return;
-  }
-  All().emplace(inspected, std::make_unique<DevToolsWindow>(inspected));
+void MakeDevTools(PageTab* tools, PageTab* inspected) {
+  content::BrowserContext* context = Engine::Get()->pages_context();
+  content::URLDataSource::Add(context, std::make_unique<ScreensDataSource>());
+  content::URLDataSource::Add(context, std::make_unique<ColoursDataSource>());
+  DevToolsScreens::CreateForWebContents(tools->contents(), inspected->contents());
 }
 
-void CloseDevToolsWindows() {
-  // As one lets go of its tab, content asks what each page is (IsDevToolsWindow), so the list
-  // is emptied before any of them goes: read while it was emptied, it crashed the app.
-  Windows closing;
-  closing.swap(All());
+bool IsDevTools(content::WebContents* contents) {
+  return contents && DevToolsScreens::FromWebContents(contents);
 }
 
-void SetDevToolsTheme(int theme) {
-  for (const auto& [page, window] : All()) {
-    window->SetTheme(theme);
-  }
-}
-
-content::WebContents* FocusedDevTools() {
-  for (const auto& [page, window] : All()) {
-    content::RenderWidgetHostView* view =
-        window->screens()->GetRenderWidgetHostView();
-    if (view && view->HasFocus()) {
-      return window->screens();
+void DetachDevTools() {
+  for (const auto& [id, tab] : Engine::Get()->tabs()) {
+    if (auto* screens = DevToolsScreens::FromWebContents(tab->contents())) {
+      screens->Detach();
     }
   }
-  return nullptr;
-}
-
-bool IsDevToolsWindow(content::WebContents* contents) {
-  for (const auto& [page, window] : All()) {
-    if (window->screens() == contents) {
-      return true;
-    }
-  }
-  return false;
 }
 
 }  // namespace project_b
