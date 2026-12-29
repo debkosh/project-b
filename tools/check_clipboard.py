@@ -75,7 +75,7 @@ def arshell_copy_checks():
 
 def page_paste_checks():
     """Pasting in a page: by the keys, and by the page's menu, however long it was open; and a page's
-    own script can't read the clipboard."""
+    own script reads the clipboard only once the person says so."""
     class Site(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             body = b"""<!doctype html><title>Paste</title><textarea id=box style='display:block;width:300px;height:120px'></textarea><button id=read style='display:block;width:300px;height:60px'>Read</button><p>words</p>
@@ -121,9 +121,15 @@ def page_paste_checks():
             check(name, said is None, said)
             app.wait(f"{menu}.length===0", 5)  # A press while it closes is the menu's.
         drive.page_click(app, "#read")
+        question = "document.querySelector('.ui-permission')"
+        app.wait(f"!!{question}", 10)
+        asked = app.js(f"{question}.getAttribute('aria-label')")
+        check("a page's button asks before its script reads the clipboard", asked == f"http://127.0.0.1:{server.server_port} wants to see the text and images you copy" and not app.js("!!window.got", page=True), asked)
+        time.sleep(1)  # A press as it opens isn't an answer.
+        app.js(f"[...{question}.querySelectorAll('button')].find((b)=>b.textContent.trim()==='Block').click()")
         app.wait("!!window.got", 10, page=True)
         got = app.js("window.got", page=True)
-        check("a page's script can't read the clipboard, after a press either", got == "NotAllowedError", got)
+        check("and blocked, it reads nothing", got == "NotAllowedError", got)
         app.close()
     finally:
         server.shutdown()
