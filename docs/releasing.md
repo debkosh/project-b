@@ -141,8 +141,8 @@ Every Stable release's notes end with the standing line "- On a Mac, after an up
 Project B use its key: choose Always Allow." (Sudipta, 2026-11-23): with no Team ID, macOS ties the
 keychain item to each build, so every update asks once (docs/fragility.md has why). Only this release's notes: the app shows them in Settings' About, What's new in <v>, and
 `tools/release.sh` refuses notes of another version, publishes the file beside `releases.json`
-as `release-notes.md`, and puts its lines in the GitHub release. `tools/release.sh` takes `chromium/src/out/.pb-build.lock` for its whole
-run, waiting for any build that holds it, and releases the checkout the job starts in. Don't
+as `release-notes.md`, and puts its lines in the GitHub release. `tools/release.sh` takes `chromium/src/out/.pb-build.lock` until its
+files are built, waiting for any build that holds it, and releases the checkout the job starts in. Don't
 merge into main while it runs; it reads that checkout. It takes about four minutes. Before the launch
 check it prints each file's size beside the one its channel points at, and stops when one grew by
 5 MB or more: find out why first, and only a jump that is meant goes on, with `PB_BIGGER=1`. A gate

@@ -96,8 +96,8 @@ if [ "$CHANNEL" = dev ] && [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
     { go -C core vet -tags sqlite_fts5 ./... && go -C core test -tags sqlite_fts5 ./...; } > build/dev-tests.log 2>&1 || { tail -40 build/dev-tests.log; echo "RESULT=failed tests; build/dev-tests.log"; exit 1; }
   fi
 fi
-# The release builds into the shared out/, so it holds out/.pb-build.lock from here to the end,
-# as tools/build.sh does for one build, and its builds see PB_BUILD_LOCKED=1 and don't wait.
+# The release builds into the shared out/, so it holds out/.pb-build.lock from here until its files
+# are built, as tools/build.sh does for one build, and its builds see PB_BUILD_LOCKED=1 and don't wait.
 if [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
   mkdir -p "$ROOT/chromium/src/out"
   exec python3 -I -c 'import fcntl, os, sys
@@ -105,6 +105,7 @@ f = open(sys.argv[1], "a")
 fcntl.flock(f, fcntl.LOCK_EX)
 os.set_inheritable(f.fileno(), True)
 os.environ["PB_BUILD_LOCKED"] = "1"
+os.environ["PB_BUILD_LOCK_FD"] = str(f.fileno())
 os.execv("/bin/bash", ["/bin/bash"] + sys.argv[2:])' "$ROOT/chromium/src/out/.pb-build.lock" "$0" "$@"
 fi
 REPO=debkosh/project-b
@@ -234,6 +235,12 @@ now=$(gh release download "$CHANNELS" --repo "$REPO" --pattern releases.json -O 
 echo "=== $(date '+%F %T') sizes"
 python3 tools/release_versions.py sizes /dev/stdin "$CHANNEL" "${files[@]}" <<<"$now" || [ "${PB_BIGGER:-}" = 1 ] ||
   { echo "RESULT=failed a file grew by 5 MB or more: find out why, or set PB_BIGGER=1; nothing was published"; exit 1; }
+# What is left needs only build/dist, so the build lock goes back: held through the tester's checks,
+# it kept three other sessions' Mac builds waiting on 2026-12-29.
+if [ -n "${PB_BUILD_LOCK_FD:-}" ]; then
+  python3 -I -c 'import fcntl, sys; fcntl.flock(int(sys.argv[1]), fcntl.LOCK_UN)' "$PB_BUILD_LOCK_FD"
+  echo "=== $(date '+%F %T') the build lock is free"
+fi
 # Nothing goes up that wasn't installed and started first: the exact signed APK, fresh, on each
 # emulator in PB_LAUNCH_EMULATORS (emu-16k and emu-29 by default), up 30 s after its start, and
 # the exact DMG installed in the VM and its window checks run. On 2026-11-26 a Dev APK that
