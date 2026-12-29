@@ -165,6 +165,7 @@ mock() {
     run "every wait for --motion reads the built CSS's .1s as 100ms (shell/src/ui/motion.js)" node tools/motion_read_check.mjs
     run "the boxes over a page while a tab is dragged, at every size (shell/src/sdk/splitBoxes.js)" node tools/split_boxes_check.mjs
     run "the shell on the mock engine" node shell/e2e/first-app.cjs
+    run "the homepage is readable with the demo's core held back, failing or late (core/cmd/webdemo)" node shell/e2e/homepage-first.cjs
     run "a shell with nothing moving asks for no frames" node shell/e2e/quiet-frames.cjs
     run "the region outlines on the mock engine" node shell/e2e/outlines.cjs
     run "the shell following the window's size on Android, on the mock engine" node shell/e2e/large-screens.cjs

@@ -89,6 +89,20 @@ button { font: inherit; color: inherit; }
 #intro.leaving { opacity: 0; transition: opacity 0.6s ease; pointer-events: none; }
 #intro.leaving-fast { opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
 
+/* The homepage by itself, under the intro as it fades. Once the demo is ready it's offered in a
+   bar of its own at the foot, which the page gives room to, so it never covers any of the page. */
+#page { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; background: var(--page); }
+#page iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
+#page [role="status"]:not(:empty) {
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); text-align: center;
+  border-top: 1px solid var(--menu-line); animation: arrive 0.3s ease both;
+}
+#page button {
+  border: 0; cursor: pointer; border-radius: 999px; padding: 10px 20px; font-size: 15px; font-weight: 600;
+  background: var(--brand-a); color: #fff;
+}
+#page button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
 #desktop { position: fixed; inset: 0; }
 #desktop.arriving { animation: arrive 0.7s ease both; }
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }

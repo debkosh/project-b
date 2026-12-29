@@ -58,6 +58,9 @@ $('log-toggle').addEventListener('click', () => {
 let touring = !reduced && !phone;
 // While the intro plays, a press or key only ends the intro; the tour still follows.
 let introPlaying = false;
+// Whether the core has started, or failed to.
+let settled = false;
+globalThis.pbcoreStarted.then(() => { settled = true; }, () => { settled = true; });
 function handOver() {
   if (!touring || introPlaying) return;
   touring = false;
@@ -188,10 +191,13 @@ async function tour() {
 // ---- The intro ------------------------------------------------------------------------
 
 // Each line is fully in view for LINE_MS before the next comes, and the last holds for
-// LAST_MS. Any key or press ends it at once, with a short fade; it waits for the core,
-// saying how far it has come, so the desktop never comes up empty.
+// LAST_MS. Any key or press ends it at once, with a short fade. After the lines it gives the
+// core CORE_MS more, saying how far it has come; one not there by then, or when the intro is
+// skipped, leaves the visitor the homepage by itself (pageFirst). It gives whether the core
+// has settled, started or failed.
 const LINE_MS = 1100;
 const LAST_MS = 1600;
+const CORE_MS = 1500;
 const FADE_MS = 300;
 async function intro() {
   const el = $('intro');
@@ -242,9 +248,8 @@ async function intro() {
     }
   }
   // The core, if it isn't there yet: how much of it has come.
-  let ready = false;
-  globalThis.pbcoreStarted.then(() => { ready = true; }, () => { ready = true; });
-  while (!ready) {
+  const giveUp = performance.now() + CORE_MS;
+  while (!settled && !skipped && performance.now() < giveUp) {
     status.classList.add('shown');
     const got = globalThis.pbcoreBytes || 0;
     const all = globalThis.pbcoreTotal || 0;
@@ -253,10 +258,35 @@ async function intro() {
   }
   removeEventListener('pointerdown', skip, true);
   removeEventListener('keydown', skip, true);
+  const page = settled ? null : pageFirst();
   el.classList.add(skipped ? 'leaving-fast' : 'leaving');
   await wait(skipped ? 250 : 600);
-  introPlaying = false;
   el.remove();
+  await page;
+  introPlaying = false;
+}
+
+// pageFirst shows the homepage by itself while the core loads on behind it, so a visitor can
+// always read it and download. The demo is offered once it's ready, and opens only when
+// pressed; a core that fails is never offered.
+async function pageFirst() {
+  const page = document.createElement('div');
+  page.id = 'page';
+  page.innerHTML = '<iframe src="mock-page.html?alone" title="Project B"></iframe><div role="status"></div>';
+  document.body.append(page);
+  const frame = page.querySelector('iframe');
+  frame.addEventListener('load', () => frame.contentWindow.focus(), { once: true });
+  try {
+    await globalThis.pbcoreStarted;
+  } catch (e) {
+    await new Promise(() => {});
+  }
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.textContent = 'Open the live demo';
+  page.querySelector('[role=status]').append(open);
+  await new Promise((r) => open.addEventListener('click', r, { once: true }));
+  page.remove();
 }
 
 // ---- See the layers: the window pulled apart (the OS page's pbLayers) ----------------

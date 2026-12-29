@@ -379,6 +379,11 @@ h3.sub + .lead { margin-bottom: 16px; }
 </div>
 <script>
 // Links out of the page open in the visitor's own browser, beside the demo.
+// The page by itself: opened so, or shown while the demo's core loads (?alone, stage.js).
+const alone = window.top === window || new URLSearchParams(location.search).has('alone');
+// There the demo is offered once it's ready; a link to it would start its loading again.
+if (alone && window.top !== window) document.querySelector('.alone-only a[href="./"]').removeAttribute('href');
+
 for (const a of document.querySelectorAll('a[href^="http"]')) { a.target = '_blank'; a.rel = 'noopener'; }
 
 // The reader's platform: its download goes first and filled, and the keys it shows are its own.
@@ -485,7 +490,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const el = document.querySelector('.lyrs');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = /Android|iPhone|iPod/.test(navigator.userAgent) || (window.top !== window ? top.innerWidth : innerWidth) < 640;
-  if (window.top !== window && !phone && !still) return;
+  if (!alone && !phone && !still) return;
   el.hidden = false;
   if (still || !('IntersectionObserver' in window)) { el.classList.add('apart'); return; }
   new IntersectionObserver(([e], io) => {
@@ -503,9 +508,9 @@ if (window.top === window && new URLSearchParams(location.search).has('nocore'))
 // The demo's side, as dev's mock page speaks it (core/cmd/dev/mock_page.html): this page is
 // one slot of its window, ?slot=<n>, and hears its slot's state, the tab and its address.
 (() => {
-  // Opened on its own, with no demo around it, the page is just the page, and says only
+  // By itself, with no demo around it, the page is just the page, and says only
   // what is true there; inside the demo it says what is running around it.
-  if (window.top === window) return;
+  if (alone) return;
   document.querySelectorAll('.live-only').forEach((el) => { el.hidden = false; });
   // A phone has no menu bar or tab list to try them in.
   if (/Android|iPhone|iPod/.test(navigator.userAgent) || top.innerWidth < 640) document.querySelector('.try').hidden = true;

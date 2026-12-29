@@ -228,6 +228,9 @@ Stable release that has `flatpak-repo.tar.gz`, as Linux releases are made only w
 runs on each Stable release, at the release's tag, and by hand on main with a tag (`gh workflow
 run pages.yml -f tag=v<v>`); the page names the tag's version. The `github-pages` environment
 lets main and tags `v*` deploy: a release's run is at its tag, and was refused until 0.3.9 added
-the tag rule. Each Stable release also carries its DMG and APK as `Project-B.dmg` and
-`Project-B.apk`, which the page links to through `releases/latest/download/`. After a release,
-check the live page names the new version and both links fetch it.
+the tag rule. The page never waits on the core: one that isn't there when the intro ends, as can
+happen while GitHub's servers fetch a new publish, leaves the homepage by itself, with the demo
+offered once it's ready (`stage.js`, `shell/e2e/homepage-first.cjs`). Each Stable release also
+carries its DMG and APK as `Project-B.dmg` and `Project-B.apk`, which the page links to through
+`releases/latest/download/`. After a release, check the live page names the new version and both
+links fetch it.
