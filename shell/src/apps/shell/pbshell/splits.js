@@ -29,7 +29,7 @@ export function joined(rows) {
 export function roomBeside(tab) {
   const active = state.tabs.find((t) => t.id === state.active);
   if (!active || state.platform === 'android' || state.webApp || tab.id === active.id) return '';
-  if (tab.pin || active.pin || tab.workspace !== active.workspace || (tab.page && active.group)) return '';
+  if (tab.pin || active.pin || tab.workspace !== active.workspace) return '';
   const page = document.querySelector(`.pane[data-page="${active.id}"]`)?.getBoundingClientRect();
   return page ? sideFor(page.width, page.height, gap) : '';
 }

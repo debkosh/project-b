@@ -131,10 +131,9 @@ func (a *App) registerActions(e engine.Engine) {
 	recent.Release = a.Tabs.EndCycle
 	recentBack := add("tab.recentPrevious", "Select Recent Tab Backward", func() { a.Tabs.CycleRecent(true) })
 	recentBack.Release = a.Tabs.EndCycle
-	// A tab of ours has no copy: a window has one of each.
 	reopen := add("tab.reopenClosed", "Reopen Closed Tab", func() { a.reopen(e, 0) })
 	reopen.Enabled = func() bool { return len(a.closed) > 0 }
-	add("tab.duplicate", "Duplicate Tab", a.Tabs.Duplicate).Enabled = func() bool { return a.Tabs.Active().Page == "" && !a.inApp() }
+	add("tab.duplicate", "Duplicate Tab", a.Tabs.Duplicate).Enabled = func() bool { return !a.inApp() }
 	// Pin Tab, which reads Unpin Tab on a pinned tab.
 	pin := add("tab.pin", "Pin Tab", a.togglePin)
 	pin.Enabled = func() bool { t := a.Tabs.Active(); return t.Pin != "" || pinnable(t) && !a.inApp() }

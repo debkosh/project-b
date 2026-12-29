@@ -54,10 +54,9 @@ func (m *Manager) fits(id engine.TabID, w engine.WindowID, workspace string) boo
 	return t != nil && groupable(t) && m.windowOf[id] == w && t.Workspace == workspace
 }
 
-// groupable says whether a tab can be in a group at all. One of our tabs is in no
-// workspace, so in no group, and a pinned tab is among the pinned ones, out of any group's
-// run.
-func groupable(t *Tab) bool { return t.Page == "" && t.Pin == "" }
+// groupable says whether a tab can be in a group at all: a pinned tab is among the pinned
+// ones, out of any group's run.
+func groupable(t *Tab) bool { return t.Pin == "" }
 
 // CreateGroup makes a group of the tabs ids: the first's window and workspace, and those
 // of the rest that share them, each leaving any group it was in. A tab in a split brings
@@ -224,8 +223,7 @@ func (m *Manager) CloseGroup(group string) {
 
 // CreateWith opens a new tab beside tab with in its group, starting one of the two when
 // it is in none: last in the group and at the end of with's window, in with's workspace; active when foreground, or behind the active one, as a link opened in a new
-// tab is. Beside one of our tabs, which is in no group, it is a new tab in its home
-// workspace, and beside a pinned tab, a new tab in its workspace. Returns 0 when with is no
+// tab is. Beside a pinned tab it is a new tab in its workspace, in no group. Returns 0 when with is no
 // tab.
 func (m *Manager) CreateWith(with engine.TabID, u string, foreground bool) engine.TabID {
 	return m.createWith(with, u, foreground, false, false)
@@ -244,9 +242,6 @@ func (m *Manager) createWith(with engine.TabID, u string, foreground, first, ask
 		return 0
 	}
 	w := m.windowOf[with]
-	if t.Page != "" {
-		return m.addAt(w, m.HomeOf(with), u, foreground, first, asked)
-	}
 	id := m.create(w, t.Workspace, u == "")
 	m.tabs[id].unseen = asked
 	m.bound(id, u)

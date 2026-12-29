@@ -1049,7 +1049,7 @@ action and the menu list are Go's. No rule.
 
 ## History and Bookmarks
 
-Two pages of ours, each in a tab of ours, one per window, as Settings is: `chrome://history/`
+Two pages of ours, each in a tab of ours, as Settings is: `chrome://history/`
 and `chrome://bookmarks/`, the apps `shell/src/apps/history` and `shell/src/apps/bookmarks`.
 Every page of ours in a tab talks to Go over one channel, `PB_EVENT_PAGE_MESSAGE` with the
 page's name one way and the engine's `send_to_page` the other; Go hands each message to that

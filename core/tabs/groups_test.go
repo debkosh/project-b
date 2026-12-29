@@ -258,8 +258,8 @@ func TestLinksFromAGroupsTabKeepTheirOrder(t *testing.T) {
 	m := oneWindow(&fakeEngine{})
 	a, b := m.Create(1), m.Create(1)
 	m.CreateGroup([]engine.TabID{a, b}, "", "")
-	x := m.OpenFrom(a, "https://x.test/", m.HomeOf(a), false)
-	y := m.OpenFrom(a, "https://y.test/", m.HomeOf(a), false)
+	x := m.OpenFrom(a, "https://x.test/", m.tabs[a].Workspace, false)
+	y := m.OpenFrom(a, "https://y.test/", m.tabs[a].Workspace, false)
 	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{a, x, y, b}) || !slices.Equal(order(m, 1), got[0]) {
 		t.Fatalf("group %v, order %v", got, order(m, 1))
 	}
@@ -271,7 +271,7 @@ func TestALinkIntoAWorkspaceGoesAfterTheWholeGroup(t *testing.T) {
 	m := oneWindow(&fakeEngine{})
 	a, b, c := m.Create(1), m.Create(1), m.Create(1)
 	m.CreateGroup([]engine.TabID{a, b}, "", "")
-	home := m.HomeOf(a)
+	home := m.tabs[a].Workspace
 	other := work
 	if home == work {
 		other = ""

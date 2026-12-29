@@ -498,9 +498,10 @@ func main() {
 		done := make(chan struct{})
 		e.Post(func() {
 			if a != nil && e.Open(win) {
-				goTabs, active, settings = a.Tabs.AllIn(win), a.Tabs.ActiveIn(win), a.Tabs.PageIn(win, "settings")
+				goTabs, active = a.Tabs.AllIn(win), a.Tabs.ActiveIn(win)
+				settings = firstOf(goTabs, "settings")
 				prepared = a.Tabs.Prepared(win, "settings")
-				report = a.Tabs.PageIn(win, "report")
+				report = firstOf(goTabs, "report")
 			}
 			close(done)
 		})
@@ -724,4 +725,14 @@ func translateDir(list *profiles.Manager, dir, id string) string {
 		return filepath.Join(list.Root(), "translate")
 	}
 	return filepath.Join(dir, "translate")
+}
+
+// firstOf is the first tab of one of our pages in list, in any workspace, or 0.
+func firstOf(list []tabs.Tab, page string) engine.TabID {
+	for _, t := range list {
+		if t.Page == page {
+			return t.ID
+		}
+	}
+	return 0
 }

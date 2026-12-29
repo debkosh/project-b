@@ -3782,8 +3782,8 @@ def in_settings(app, expr, timeout=10):
 def delete_workspace(app, workspace, close=True):
     """Deletes a workspace, by its id, as a person does in Settings, Workspaces: its row's
     menu, Delete…, then Delete in the dialog that asks first. The settings tab opens on
-    Cmd+, and with close closes on Cmd+W, as it is still the active tab: it is in no
-    workspace. Without, it stays, as it must when the window has no other tab left."""
+    Cmd+, and with close closes on Cmd+W, as it is still the active tab: a
+    delete takes it to a workspace left. Without, it stays, as it must when the window has no other tab left."""
     row = json.dumps(f'[data-workspace="{workspace}"]')
     click = "(b=>b&&(b.click(),1))"
     press_settings(app)
@@ -6150,7 +6150,7 @@ def internal_checks():
                 raise TimeoutError("the settings page never came")
             time.sleep(0.1)
 
-    # 1. A tab of ours, beside the active tab, opened from it, one a window. The window
+    # 1. A tab of ours, beside the active tab, opened from it, in its workspace. The window
     # starts on a new tab, which the first page loads in.
     first = from_box(app, PAGES + "links")
     in_work = open_in(app, work, PAGES + "store")
@@ -6166,11 +6166,23 @@ def internal_checks():
           len(found) == 1 and order() == [first, in_work, settings] and tabs_of(app)["active"] == settings and found[0]["workspace"] == work
           and found[0]["url"] == "chrome://settings/", tabs_of(app))
     check("its page is ours, with the settings page's channel", app.cmd("evalsettings", "typeof chrome.send") == '"function"')
+    click(app, f'[role=tab][data-tab="{in_work}"]')
+    app.wait(f"document.querySelector('[role=tab][data-tab=\"{in_work}\"]').getAttribute('aria-selected')==='true'")
+    press_settings(app)
+    app.wait(f"document.querySelector('[role=tab][data-tab=\"{settings}\"]').getAttribute('aria-selected')==='true'")
+    check("Settings again shows its workspace's settings tab, and opens no other", [t["id"] for t in ours()] == [settings] and tabs_of(app)["active"] == settings, tabs_of(app))
+    # Main has none, so from a tab there it opens one of Main's own, which closes as any tab.
     click(app, f'[role=tab][data-tab="{first}"]')
     app.wait(f"document.querySelector('[role=tab][data-tab=\"{first}\"]').getAttribute('aria-selected')==='true'")
     press_settings(app)
+    app.wait(f"{ROWS}===4")
+    now = tabs_of(app)
+    check("from another workspace it opens one there, and the first stays",
+          len(ours()) == 2 and [t.get("workspace", "") for t in ours() if t["id"] == now["active"] and t["id"] != settings] == [""], now)
+    app.cmd("key", "cmd+w")
+    app.wait(f"{ROWS}===3")
+    click(app, f'[role=tab][data-tab="{settings}"]')
     app.wait(f"document.querySelector('[role=tab][data-tab=\"{settings}\"]').getAttribute('aria-selected')==='true'")
-    check("Settings again shows the window's settings tab, and opens no other", [t["id"] for t in ours()] == [settings] and tabs_of(app)["active"] == settings, tabs_of(app))
 
     # 2. Shown, laid out, given the keyboard and closed as any tab is.
     visible = json.loads(app.cmd("visible"))

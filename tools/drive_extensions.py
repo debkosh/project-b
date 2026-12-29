@@ -627,8 +627,8 @@ def workspace_checks():
     """Deleting Main, the profile's own storage, erases the sites' data there and leaves an
     extension's own: with it gone, the test extension's content script still runs in a page,
     its service worker answers, and its count in storage goes on. The window, whose only web
-    tab is Main's, stays with its settings tab, which is in no workspace, and New Tab from
-    it opens in Work, the first workspace left."""
+    tab is Main's, stays with its settings tab, which goes to Work, the first workspace left,
+    and New Tab from it opens there."""
     profile = new_profile()
     with open(os.path.join(profile, "workspaces.json"), "w") as f:
         json.dump({"version": 2, "workspaces": [{"id": "", "name": "Main", "color": "#3470d0"}, {"id": "0a1b2c3d", "name": "Work", "color": "#d03434"}]}, f)

@@ -86,7 +86,8 @@ func TestAPageMadeAheadRemembersTheTabItWasOpenedFrom(t *testing.T) {
 
 // A page made ahead goes with its window, closed with nothing heard but its page's own
 // OnClosed; one whose page crashed meanwhile is closed when opened, and a new one opens.
-// A window that gets a tab of the page by a move drops its own made ahead.
+// A window that gets a tab of the page by a move goes to that one, and keeps its own made
+// ahead for the next.
 func TestAPageMadeAheadGoesWithItsWindowOrItsCrash(t *testing.T) {
 	e := &loads{}
 	m := oneWindow(e)
@@ -109,7 +110,7 @@ func TestAPageMadeAheadGoesWithItsWindowOrItsCrash(t *testing.T) {
 	m.PreparePage(2, "settings")
 	held := m.Prepared(2, "settings")
 	m.Move(s, 2, 0)
-	if m.Prepared(2, "settings") != 0 || !slices.Contains(e.closed, held) || m.PageIn(2, "settings") != s {
+	if m.Prepared(2, "settings") != held || slices.Contains(e.closed, held) || m.OpenPage(2, "settings") != s {
 		t.Fatalf("moved in: made ahead %v, engine closed %v", m.Prepared(2, "settings"), e.closed)
 	}
 

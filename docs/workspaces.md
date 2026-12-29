@@ -13,10 +13,11 @@ as built so far, and the order of building at the end says which steps are done.
   with one, Main, whose storage is the profile's own: the storage tabs used before there
   were workspaces. Every workspace made later has storage of its own. No workspace is
   special to the user.
-- Our own tabs, settings first, are in none ([windows.md](windows.md#our-own-pages-are-tabs-decided-2026-11-14)):
-  no count has them and a delete leaves them. Each remembers the workspace of the tab it
-  was opened from, its `workspace`, where New Tab from it goes, or the first when that one
-  is gone (`tabs.Manager.HomeOf`).
+- Our own tabs, settings first, are in one too, that of the tab they were opened from
+  ([windows.md](windows.md#our-own-pages-are-tabs-decided-2026-11-14)). They keep nothing in
+  its storage, so one goes to another workspace as it is. A delete takes them to the first
+  workspace left, as Settings may be the page it was asked from, so the number of tabs that
+  close leaves them out.
 - The engine makes a tab in a workspace: `create_tab` takes Go's id for one
   (`engine.Engine.CreateTab(workspace)`). Main's id is "", the engine's meaning of "the
   profile's own storage": the context's own partition, so its tabs get no SiteInstance, as
@@ -113,7 +114,7 @@ as built so far, and the order of building at the end says which steps are done.
   takes the workspace out of the list, which everyone hears: every shell and settings
   page, the Tab menu the next time it opens, and the engine, when the first changes. Then Go
   closes the workspace's tabs in every window, a window whose every tab was in it staying
-  open with none, and a settings tab, which is in no workspace, staying too, and has the
+  open with none, and a settings tab going to the first one left, and has the
   engine erase its storage (`erase_workspace`): every kind of site data and the cache in
   its partition, after its tabs are gone, in an app still running. For Main, the profile's own storage,
   extensions keep their own data, so they keep working, and history stays, as it is the

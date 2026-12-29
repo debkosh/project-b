@@ -47,7 +47,7 @@ belongs to Chrome's tab strip, which this app doesn't have.
   each other in the window's order, in the order they lie on screen, so Cmd+1 to 9 and the
   next and previous tab keys follow what is seen.
 - A pinned tab is in no split. Pinning a tab takes it out.
-- One of our pages, such as Settings, can be in a split that is in no group.
+- One of our pages, such as Settings, can be in a split as any tab can.
 - A tab dropped into a split comes to the split's place in the order.
 - A split moves as one in the order (`moveSplit`) and into or out of a group. One tab moved
   out of it leaves the rest.

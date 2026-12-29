@@ -682,9 +682,9 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   const inWork = () => regions().then((r) => r.tabs.find((t) => t.workspace === made)?.id);
   await until(inWork);
   const dot = ui.locator(`[role=tab][data-tab="${await inWork()}"] .workspace`);
-  check('a tab opened in it shows its dot in the shell at once', await until(async () => (await dots.count()) === 2 && (await dot.getAttribute('aria-label')) === 'In Work' &&
+  check('a tab opened in it shows its dot in the shell at once', await until(async () => (await dots.count()) === 3 && (await dot.getAttribute('aria-label')) === 'In Work' &&
     (await dot.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(194, 65, 12)'));
-  check('and the settings tab, which is in no workspace, has none', (await ui.locator(`[role=tab][data-tab="${(await regions()).settings}"] .workspace`).count()) === 0);
+  check('and the settings tab shows the one it was opened from', (await ui.locator(`[role=tab][data-tab="${(await regions()).settings}"] .workspace`).getAttribute('aria-label')) === 'In Main');
   check('and the row counts it', await until(async () => (await workspacesSection.locator('.row', { hasText: 'Work' }).textContent()).includes('1 tab')));
   await workspacesSection.locator('.row', { hasText: 'Work' }).click({ button: 'right' });
   check('a right-click opens the row\'s menu', await until(async () => (await page.getByRole('menu', { name: 'Actions for Work' }).count()) === 1));
@@ -698,10 +698,24 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await page.getByRole('menuitem', { name: 'New tab in workspace' }).click();
   check('New tab in workspace opens a tab in it and shows it, the settings tab staying', await until(async () => {
     const r = await regions();
-    return (await dots.count()) === 3 && r.settings !== 0 && r.active !== r.settings && r.tabs.find((t) => t.id === r.active).workspace === made;
+    return (await dots.count()) === 4 && r.settings !== 0 && r.active !== r.settings && r.tabs.find((t) => t.id === r.active).workspace === made;
   }));
+  // The gear goes to the settings tab its workspace has: from a tab in Office, which has
+  // none, it opens one there beside Main's; from a tab in Main it shows Main's again.
+  const settingsTabs = async () => (await regions()).tabs.filter((t) => t.page === 'settings');
+  const mainSettings = (await regions()).settings;
   await openSettings();
-  check('and the gear shows the settings tab again, the one the window has', await until(async () => (await settingsShown()) && (await regions()).tabs.filter((t) => t.page === 'settings').length === 1));
+  check('the gear in a workspace with no settings tab opens one there, and the other stays', await until(async () => {
+    const r = await regions(), all = await settingsTabs();
+    return all.length === 2 && all.some((t) => t.id === mainSettings && !t.workspace) && all.some((t) => t.id === r.active && t.workspace === made);
+  }), JSON.stringify(await settingsTabs()));
+  await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'key', value: 'closeTab' }) });
+  check('and closing it leaves the other', await until(async () => (await settingsTabs()).length === 1 && (await settingsTabs())[0].id === mainSettings));
+  const inMain = (await regions()).tabs.find((t) => !t.page && !t.workspace).id;
+  await ui.locator(`[role=tab][data-tab="${inMain}"]`).click();
+  await until(async () => (await regions()).active === inMain);
+  await openSettings();
+  check('and from a tab in Main the gear shows Main\'s settings tab again, and opens no other', await until(async () => (await settingsShown()) && (await regions()).active === mainSettings && (await settingsTabs()).length === 1));
   await page.close();
   page = await open();
   await show('workspaces');
@@ -723,7 +737,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await settle(page);
   await page.screenshot({ path: shot('settings-workspace-delete') });
   await page.keyboard.press('Escape');
-  check('Escape cancels it, and nothing is deleted', await until(async () => (await deleteDialog.count()) === 0) && workspacesFile().length === 2 && (await dots.count()) === 3);
+  check('Escape cancels it, and nothing is deleted', await until(async () => (await deleteDialog.count()) === 0) && workspacesFile().length === 2 && (await dots.count()) === 4);
   for (const t of (await regions()).tabs.filter((t) => !t.page && t.workspace)) await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'unsaved', value: 'yes', tab: t.id }) });
   await page.getByRole('button', { name: 'Actions for Office' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
@@ -739,7 +753,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await page.getByRole('button', { name: 'Actions for Main' }).click();
   check('and Delete… is disabled', await page.getByRole('menuitem', { name: 'Delete…' }).isDisabled());
   await page.keyboard.press('Escape');
-  // A delete never closes the window, nor the settings tab, which is in no workspace:
+  // A delete never closes the window, nor the settings tab, which goes to the workspace left:
   // deleting Main, which the window's only web tab is in, leaves the window its settings
   // tab. Another workspace first, as the last can't go.
   await page.getByRole('button', { name: 'New workspace…' }).click();

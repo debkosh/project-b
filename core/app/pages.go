@@ -14,7 +14,7 @@ import (
 )
 
 // The History, Bookmarks and Downloads pages (docs/daily-driver.md): pages of ours, each in
-// a tab of ours, one per window. Go keeps what they show; each page asks for it and sends back what
+// a tab of ours. Go keeps what they show; each page asks for it and sends back what
 // the user does.
 
 // historyPage is how many visits the history page shows at a time.

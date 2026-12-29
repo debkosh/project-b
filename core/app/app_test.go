@@ -500,13 +500,19 @@ func (r *rig) openSettings() (<-chan []byte, map[string]any) {
 	return got, r.waitOn(got, func(m map[string]any) bool { return m["t"] == "snapshot" })
 }
 
-// settingsIn is window w's settings tab, or 0 when it has none.
+// settingsIn is window w's first settings tab, in any workspace, or 0 when it has none.
 func (r *rig) settingsIn(w engine.WindowID) engine.TabID {
 	var tab engine.TabID
-	r.e.Post(func() { tab = r.a.Tabs.PageIn(w, "settings") })
+	r.e.Post(func() {
+		if all := r.a.Tabs.AllIn(w); slices.ContainsFunc(all, isSettings) {
+			tab = all[slices.IndexFunc(all, isSettings)].ID
+		}
+	})
 	r.e.Settle()
 	return tab
 }
+
+func isSettings(t tabs.Tab) bool { return t.Page == "settings" }
 
 // settings sends a message from the page of the tab openSettings opened.
 func (r *rig) settings(cmd string) {
@@ -670,9 +676,10 @@ func TestTheSettingsTabOpensAtASectionAndEndsItsRecording(t *testing.T) {
 	}
 }
 
-// A window has one settings tab: with it active, Duplicate Tab is off in the menu and runs
-// nothing from a shell, and a move of it into a window that has its own shows that one.
-func TestTheSettingsTabIsOneAWindow(t *testing.T) {
+// Settings goes to the tab open for it, but a window can have more: Duplicate Tab copies it,
+// from the menu or a shell, and it moves into a window that has its own. The copy's page
+// works as the first's does.
+func TestAWindowCanHaveManySettingsTabs(t *testing.T) {
 	r := start(t, t.TempDir())
 	defer r.stop()
 	r.openSettings()
@@ -691,11 +698,23 @@ func TestTheSettingsTabIsOneAWindow(t *testing.T) {
 		r.e.Settle()
 		return on
 	}
-	if enabled("tab.duplicate") {
-		t.Fatal("Duplicate Tab is on for the settings tab")
+	if !enabled("tab.duplicate") {
+		t.Fatal("Duplicate Tab is off for the settings tab")
 	}
 	r.shell(`{"t":"run","text":"tab.duplicate"}`)
-	var count int
+	r.e.Settle()
+	var copied tabs.Tab
+	r.e.Post(func() { copied = r.a.Tabs.Active() })
+	r.e.Settle()
+	if copied.ID == r.settingsTab || copied.Page != "settings" {
+		t.Fatalf("Duplicate Tab gave %+v", copied)
+	}
+	got, stop := r.e.PageFeed(copied.ID).Subscribe()
+	defer stop()
+	r.e.Post(func() { r.a.PageMessage(copied.ID, "settings", []byte(`{"t":"ready"}`)) })
+	r.waitOn(got, func(m map[string]any) bool { return m["t"] == "snapshot" })
+	r.shell(`{"t":"run","text":"app.settings"}`)
+	var count, inSecond int
 	var w2, there engine.TabID
 	var second engine.WindowID
 	r.e.Post(func() {
@@ -703,11 +722,11 @@ func TestTheSettingsTabIsOneAWindow(t *testing.T) {
 		second, _ = r.a.NewWindow("")
 		there = r.a.Settings.Open(second)
 		r.a.Tabs.Move(r.settingsTab, second, 0)
-		w2 = r.a.Tabs.ActiveIn(second)
+		w2, inSecond = r.a.Tabs.ActiveIn(second), len(r.a.Tabs.AllIn(second))
 	})
 	r.e.Settle()
-	if count != 2 || w2 != there || r.settingsIn(1) != r.settingsTab {
-		t.Fatalf("tabs in window 1 %d; window %v shows %v, its settings tab %v; window 1's %v", count, second, w2, there, r.settingsIn(1))
+	if count != 3 || w2 != r.settingsTab || there == r.settingsTab || inSecond < 2 || r.settingsIn(1) != copied.ID {
+		t.Fatalf("tabs in window 1 %d; window %v shows %v of %d, its own settings tab %v; window 1's %v", count, second, w2, inSecond, there, r.settingsIn(1))
 	}
 }
 
@@ -1621,7 +1640,7 @@ func TestTheSettingsPageDeletesAWorkspace(t *testing.T) {
 		left, inW2, erased, first, items = r.a.Tabs.AllIn(1), r.a.Tabs.AllIn(w2), r.e.Erased(), r.e.FirstWorkspace(), r.a.MenuList("workspaces")
 	})
 	r.e.Settle()
-	// Window 1 keeps its tab in Main, and the settings tab, which is in no workspace; window 2,
+	// Window 1 keeps its tab in Main, and the settings tab, which goes with none; window 2,
 	// which held only a tab in Work, has a new tab in Main.
 	if len(left) != 2 || left[0].Workspace != "" || left[1].ID != r.settingsTab || len(inW2) != 1 || inW2[0].Workspace != "" || r.e.Closed(w2) || r.e.Closed(1) {
 		t.Fatalf("window 1 has %+v and window 2 %+v; window 2 closed %v, window 1 %v", left, inW2, r.e.Closed(w2), r.e.Closed(1))
@@ -1663,10 +1682,42 @@ func TestDeletingAWorkspaceGivesAWindowOfOnlyItsTabsANewTab(t *testing.T) {
 	}
 }
 
-// One of our tabs is in no workspace: the counts leave it out, history records nothing of
-// it, and deleting the workspace it was opened from leaves it, a new tab from it then
-// opening in the first.
-func TestOurTabIsInNoWorkspace(t *testing.T) {
+// Deleting a workspace from its own settings tab, with sites and another of our pages open in
+// it on either side, leaves that settings tab the active one.
+func TestDeletingAWorkspaceStaysInItsSettings(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(`{"version":2,"workspaces":[{"id":"0a1b2c3d","name":"Work","color":"#5b7fd6"},{"id":"","name":"Main","color":"#3470d0"}]}`), 0o600)
+	r := start(t, dir)
+	defer r.stop()
+	var settings, history, main engine.TabID
+	r.onMain(func() {
+		m := r.a.Tabs
+		first := m.ActiveIn(1)
+		settings = m.OpenPage(1, "settings")
+		history = m.OpenPage(1, "history")
+		m.CreateIn(1, "0a1b2c3d")
+		main = m.CreateIn(1, "")
+		m.Activate(first)
+		m.Activate(settings)
+	})
+	r.settings(`{"t":"deleteWorkspace","id":"0a1b2c3d"}`)
+	r.e.Settle()
+	r.onMain(func() {
+		all := r.a.Tabs.AllIn(1)
+		left := map[engine.TabID]bool{}
+		for _, t := range all {
+			left[t.ID] = t.Workspace == ""
+		}
+		if r.a.Tabs.ActiveIn(1) != settings || len(all) != 3 || !left[settings] || !left[history] || !left[main] {
+			t.Errorf("active %v of settings %v, history %v, main %v: %+v", r.a.Tabs.ActiveIn(1), settings, history, main, all)
+		}
+	})
+}
+
+// One of our tabs is in the workspace it was opened from, the count of what a delete closes
+// leaves it out, and history records nothing of it. Deleting that workspace takes it to the first, as Settings may be
+// where it was deleted from, and a new tab from it opens there.
+func TestOurTabStaysWhenItsWorkspaceGoes(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(`{"version":2,"workspaces":[{"id":"0a1b2c3d","name":"Work","color":"#5b7fd6"},{"id":"","name":"Main","color":"#3470d0"}]}`), 0o600)
 	r := start(t, dir)
@@ -1699,7 +1750,7 @@ func TestOurTabIsInNoWorkspace(t *testing.T) {
 		fromOurs, _ = r.a.Tabs.Get(r.a.Tabs.Create(1))
 	})
 	r.e.Settle()
-	if len(left) != 2 || left[1].ID != ours || slices.ContainsFunc(left, func(t tabs.Tab) bool { return t.ID == main }) {
+	if len(left) != 2 || left[1].ID != ours || left[1].Workspace != "0a1b2c3d" || slices.ContainsFunc(left, func(t tabs.Tab) bool { return t.ID == main }) {
 		t.Fatalf("after deleting Main window 1 has %+v", left)
 	}
 	if !reflect.DeepEqual(erased, []mockengine.Erase{{Workspace: "", Erasure: engine.Erasure{Kinds: engine.EraseAll}}}) || fromOurs.Workspace != "0a1b2c3d" {

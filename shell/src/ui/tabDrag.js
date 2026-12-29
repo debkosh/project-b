@@ -163,7 +163,7 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
       // Under an open group's header is its first tab's place, so all but its top takes the tab in.
       if (on.pin && part >= 0.25) return found;
       if (over && part >= 0.25 && (part < 0.75 || !folded)) {
-        if (mine.every((id) => tabOf(id)?.group === group.id) || mine.some((id) => tabOf(id)?.page)) return found;
+        if (mine.every((id) => tabOf(id)?.group === group.id)) return found;
         return { ...found, ring: r, group, say: `Add to ${group.name || noun}` };
       }
     } else {
@@ -226,7 +226,6 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
       const page = tabOf(id);
       const none = (say = '') => ({ id, rect, boxes: [], say });
       if (!tab || !page || id === on.tab || tab.pin || page.pin || tab.workspace !== page.workspace) return none();
-      if (tab.page && page.group) return none(`${tabLabel(tab)} can't go in a group`);
       const boxes = splitBoxes(rect, gap);
       return boxes.length ? { id, rect, boxes, say: '' } : none('No room here');
     });

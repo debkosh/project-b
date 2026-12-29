@@ -270,8 +270,8 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 	if _, ok := c.a.Tabs.Get(m.Tab); !ok || !m.has(id) {
 		return
 	}
-	// What a tab of ours opens goes in the workspace it was opened from.
-	home := c.a.Tabs.HomeOf(m.Tab)
+	tab, _ := c.a.Tabs.Get(m.Tab)
+	home := tab.Workspace
 	edit := func(cmd engine.EditCommand) {
 		// The menu may have taken the keyboard: the page gets it back first.
 		c.e.FocusTab(c.a.Tabs.WindowOf(m.Tab), m.Tab)

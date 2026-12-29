@@ -3793,3 +3793,15 @@ the item's partition list before and after the update.
 - **Guard:** `tools/lists/own_state_test.mjs`, two scripts with such a helper in one page; and
   each build of the lists runs uBO's own twice in one page, and keeps the published resources
   if it fails. In the library, `each_groups_script_has_a_scope_of_its_own`.
+
+## A split with Settings in it was forgotten at a restart, 2026-12-28
+
+- **Seen:** by reading the code, as our pages became ordinary tabs, then in a test. Two sites and
+  Settings side by side came back after a restart as single tabs. No site's tab was lost.
+- **Cause:** our pages aren't kept in the session, and a split with a tab that isn't kept was
+  left out whole (`sessionNode` in `core/app/session.go`).
+- **Seam:** the session keeps some tabs, a split holds any.
+- **Fix:** the split is kept without our page, and its other panes share the room.
+- **Why it was missed:** the design of splits took one with our page in it as rare, and no test
+  restarted with one.
+- **Guard:** `TestOurPagesInGroupsAndSplitsLoseNoWebTabOverARestart`.

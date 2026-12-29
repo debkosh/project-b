@@ -258,8 +258,8 @@ func (m *Manager) splittable(id engine.TabID) bool {
 
 // SplitTab puts tab id in a pane at a side of tab with's, in with's split or a new one of the
 // two, out of any other split, and makes it active. It goes in with's group, or in none when
-// with is in none. Nothing changes for two tabs of different windows or workspaces, a pinned
-// one, or one of our pages beside a tab in a group, as our pages are in no group.
+// with is in none. Nothing changes for two tabs of different windows or workspaces, or a
+// pinned one.
 func (m *Manager) SplitTab(id, with engine.TabID, side Side) {
 	if m.putBeside(id, with, side) {
 		m.Batch(func() {
@@ -275,7 +275,7 @@ func (m *Manager) putBeside(id, with engine.TabID, side Side) bool {
 		return false
 	}
 	t, o := m.tabs[id], m.tabs[with]
-	if m.windowOf[id] != m.windowOf[with] || t.Workspace != o.Workspace || o.Group != "" && !groupable(t) {
+	if m.windowOf[id] != m.windowOf[with] || t.Workspace != o.Workspace {
 		return false
 	}
 	m.leaveSplit(id)
@@ -327,9 +327,9 @@ func (m *Manager) CreateSplit(with engine.TabID, side Side, u string, foreground
 	}
 	w := m.windowOf[with]
 	if win := m.windows[w]; win != nil && !m.splittable(with) {
-		return m.addAt(w, m.HomeOf(with), u, foreground, win.newFirst, true)
+		return m.addAt(w, m.tabs[with].Workspace, u, foreground, win.newFirst, true)
 	}
-	id := m.create(w, m.HomeOf(with), u == "")
+	id := m.create(w, m.tabs[with].Workspace, u == "")
 	m.tabs[id].unseen = true
 	m.bound(id, u)
 	m.putBeside(id, with, side)
@@ -439,13 +439,8 @@ func (m *Manager) fitSplits() {
 		for _, s := range slices.Clone(win.splits) {
 			ids := s.Root.Tabs()
 			here := func(id engine.TabID) bool { return m.windowOf[id] == w && m.splittable(id) }
-			// The first web tab's group is the split's, as one of our pages is in none.
-			like := -1
-			for i, id := range ids {
-				if here(id) && (like < 0 || m.tabs[ids[like]].Page != "" && m.tabs[id].Page == "") {
-					like = i
-				}
-			}
+			// The first tab's group is the split's.
+			like := slices.IndexFunc(ids, here)
 			m.keepIn(s, win, func(id engine.TabID) bool {
 				return here(id) && m.tabs[id].Workspace == m.tabs[ids[like]].Workspace && m.tabs[id].Group == m.tabs[ids[like]].Group
 			})

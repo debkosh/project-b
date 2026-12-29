@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"projectb/engine"
+	"projectb/tabs"
 )
 
 // onMain runs f on the engine's thread and waits for it.
@@ -150,4 +152,121 @@ func TestAClosedTabAndAClosedWindowReopenNewestFirst(t *testing.T) {
 			t.Error("Recently Closed still lists what came back")
 		}
 	})
+}
+
+// Our pages sit in groups and splits beside sites, and aren't kept: over a restart every web
+// tab comes back in its order, group and split, with only our pages gone from them. A group
+// or a split our pages alone made goes, and takes no web tab with it.
+func TestOurPagesInGroupsAndSplitsLoseNoWebTabOverARestart(t *testing.T) {
+	dir := t.TempDir()
+	r := start(t, dir)
+	r.visit("https://a.test/")
+	r.onMain(func() {
+		m := r.a.Tabs
+		a := m.ActiveIn(1)
+		b := m.OpenFrom(0, "https://b.test/", "", true)
+		c := m.OpenFrom(0, "https://c.test/", "", true)
+		d := m.OpenFrom(0, "https://d.test/", "", true)
+		// a, Settings and b side by side in a group; c with History alone; d in no split, in a
+		// group that Downloads leads.
+		m.Activate(a)
+		s := m.OpenPage(1, "settings")
+		g := m.CreateGroup([]engine.TabID{a, b}, "Read", "")
+		m.SplitTab(s, a, tabs.Right)
+		m.SplitTab(b, s, tabs.Right)
+		if got := m.GroupTabs(g); len(got) != 3 {
+			t.Errorf("the group is %v", got)
+		}
+		m.Activate(c)
+		h := m.OpenPage(1, "history")
+		m.SplitTab(h, c, tabs.Right)
+		m.Activate(d)
+		m.CreateGroup([]engine.TabID{m.OpenPage(1, "downloads"), d}, "Files", "")
+		m.CreateGroup([]engine.TabID{m.OpenPage(1, "bookmarks")}, "Ours", "")
+		if n := len(m.SplitsIn(1)); n != 2 {
+			t.Errorf("%d splits before the restart", n)
+		}
+	})
+	r.stop()
+
+	again := start(t, dir)
+	defer again.stop()
+	again.e.Settle()
+	again.onMain(func() {
+		m := again.a.Tabs
+		url := func(id engine.TabID) string { tab, _ := m.Get(id); return tab.URL }
+		var got []string
+		for _, tab := range m.AllIn(1) {
+			got = append(got, tab.URL)
+		}
+		slices.Sort(got)
+		if want := []string{"https://a.test/", "https://b.test/", "https://c.test/", "https://d.test/"}; !slices.Equal(got, want) {
+			t.Errorf("the tabs are %v, want %v", got, want)
+		}
+		groups := map[string][]string{}
+		for _, g := range m.GroupsIn(1) {
+			for _, id := range g.Tabs {
+				groups[g.Name] = append(groups[g.Name], url(id))
+			}
+		}
+		if len(groups) != 2 || !slices.Equal(groups["Read"], []string{"https://a.test/", "https://b.test/"}) || !slices.Equal(groups["Files"], []string{"https://d.test/"}) {
+			t.Errorf("the groups are %v", groups)
+		}
+		splits := m.SplitsIn(1)
+		if len(splits) != 1 {
+			// Not Fatal: this is the engine's thread, which the test's end waits for.
+			t.Errorf("the splits are %+v", splits)
+			return
+		}
+		var panes []string
+		for _, id := range splits[0].Root.Tabs() {
+			panes = append(panes, url(id))
+		}
+		if !slices.Equal(panes, []string{"https://a.test/", "https://b.test/"}) {
+			t.Errorf("the split has %v", panes)
+		}
+	})
+}
+
+// A session.json as an app from before our pages were in groups and splits wrote it, with
+// two workspaces, a group and a split: all of it comes back.
+func TestASessionFromAnOlderAppComesBackWhole(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(`{"version":2,"workspaces":[{"id":"","name":"Main","color":"#3470d0"},{"id":"0a1b2c3d","name":"Work","color":"#5b7fd6"}]}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "session.json"), []byte(`{"windows":[{"bounds":{"x":10,"y":20,"w":900,"h":700},"tabs":[
+		{"url":"https://a.test/","title":"A","workspace":""},
+		{"url":"https://b.test/","title":"B","workspace":"","group":"g1"},
+		{"url":"https://c.test/","title":"C","workspace":"","group":"g1"},
+		{"url":"https://d.test/","title":"D","workspace":"0a1b2c3d"}],
+		"active":3,"groups":[{"id":"g1","name":"Read","color":"#3470d0"}],
+		"splits":[{"tab":0,"dir":"row","parts":[{"tab":1},{"tab":2}],"sizes":[0.3,0.7]}]}]}`), 0o600)
+	r := start(t, dir)
+	defer r.stop()
+	r.e.Settle()
+	if got := r.urls(); !slices.Equal(got, []string{"https://a.test/", "https://b.test/", "https://c.test/", "https://d.test/"}) {
+		t.Fatalf("the tabs are %v", got)
+	}
+	r.onMain(func() {
+		groups, splits, active := r.a.Tabs.GroupsIn(1), r.a.Tabs.SplitsIn(1), r.a.Tabs.Active()
+		if len(groups) != 1 || len(groups[0].Tabs) != 2 || len(splits) != 1 || len(splits[0].Root.Tabs()) != 2 || active.URL != "https://d.test/" || active.Workspace != "0a1b2c3d" {
+			t.Errorf("groups %+v, splits %+v, active %+v", groups, splits, active)
+		}
+	})
+}
+
+// A window that held only our pages comes back with a new tab, as a window always has one.
+func TestAWindowOfOnlyOurPagesComesBackWithANewTab(t *testing.T) {
+	dir := t.TempDir()
+	r := start(t, dir)
+	r.onMain(func() {
+		first := r.a.Tabs.ActiveIn(1)
+		r.a.Tabs.OpenPage(1, "settings")
+		r.a.Tabs.Close(first)
+	})
+	r.stop()
+	again := start(t, dir)
+	defer again.stop()
+	if got := again.urls(); !slices.Equal(got, []string{""}) {
+		t.Fatalf("the tabs are %q", got)
+	}
 }

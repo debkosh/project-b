@@ -83,7 +83,7 @@ front.
 - A link from another app, or from a second start of the app, opens as a new tab in the
   window used last, where its New Tab opens one ([shells.md](shells.md), rule 38), and on a
   desktop in no group, whichever tab is in front (2026-12-23).
-- Settings is a tab of the window, one per window ([below](#our-own-pages-are-tabs-decided-2026-11-14)).
+- Settings is a tab of the window ([below](#our-own-pages-are-tabs-decided-2026-11-14)).
 - A window a page opens (`window.open`) stays a tab, as today.
 - Ctrl+Tab stays within a window.
 - A tab in a minimised window is told it is hidden.
@@ -98,13 +98,16 @@ ingernal pages or new tab for extenal pages". Settings is the first such page; h
 bookmarks and downloads follow it.
 
 - **An internal tab is a tab Go marks as ours.** It runs in our pages' own context, not the
-  profile's, and is in no workspace. It remembers the workspace of the tab it was opened
-  from: New Tab from it, and a page it opens, go there (the first workspace if that one is
-  gone). Its kind is fixed for life: an internal tab never becomes a web tab, and a web tab
+  profile's. In all else it is a tab: in the workspace of the tab it was opened from, and in
+  groups and splits. The owner, 2026-12-28: "lets remove that rule.. why cannot our pages
+  join a group.. if we have made them as tabs then there should not be extra cases right".
+  Its kind is fixed for life: an internal tab never becomes a web tab, and a web tab
   never becomes an internal one, so no tab swaps its WebContents between the two contexts.
-- **One per page per window.** Opening settings (Cmd+, the menu, a shell's Settings
-  button) in a window that has a settings tab switches to it; otherwise a new one opens
-  beside the active tab and becomes active.
+- **Opening one goes to the one open.** Settings (Cmd+, the menu, a shell's Settings button)
+  switches to the window's settings tab in the workspace it is in; otherwise a new one opens
+  beside the active tab and becomes active. Nothing keeps there from being more. The owner,
+  2026-12-28: "going to the already open ones is the feature not restricting only one
+  instance".
 - **It closes as any tab closes:** Close Tab, Cmd+W, its tab's close. Nothing about it is
   special to focus, the keyboard or closing; settings no longer covers the window.
 - **No typing.** For an internal tab a shell shows no address field: in its place the page's
@@ -118,10 +121,8 @@ bookmarks and downloads follow it.
   gate, which every navigation in a tab passes: it lets a navigation go on, blocks it, or
   drops it with nothing shown, the tab staying as it was, when it takes the address to
   another tab (`tabs.Manager.HandleNavigationStarting`).
-- **Moving to another window keeps a tab's kind,** which its address says. An internal tab
-  is never duplicated (Duplicate Tab is off for one) nor pinned, and one moved to a window
-  that has a tab of its page shows that tab and stays where it was, so a window keeps one
-  of each.
+- **Moving to another window keeps a tab's kind,** which its address says. Duplicate
+  Tab copies one, and it moves to any window. It isn't pinned, nor kept over a restart.
 - **To a shell an internal tab is a tab:** drawn, switched, closed and laid out as any
   other. The shell's state says which tabs are ours, and the contract holds a shell to
   showing a title, not a text field, where the address goes for one.

@@ -676,10 +676,9 @@ func TestPageOf(t *testing.T) {
 	}
 }
 
-// Opening one of our pages opens a tab of ours beside the active tab and shows it; a
-// window has one for each page, so opening it again shows that one, and another window
-// gets its own.
-func TestOurPageIsOneTabAWindowBesideTheActiveOne(t *testing.T) {
+// Opening one of our pages opens a tab of ours beside the active tab and shows it; opening
+// it again goes to that one, and another window gets its own.
+func TestOurPageOpensBesideTheActiveTab(t *testing.T) {
 	e := &loads{}
 	m := oneWindow(e)
 	a, b := m.CreateIn(1, ""), m.Create(1)
@@ -702,72 +701,118 @@ func TestOurPageIsOneTabAWindowBesideTheActiveOne(t *testing.T) {
 	}
 }
 
-// One of our tabs remembers the workspace of the tab it was opened from: New Tab from it
-// goes there, or to the first workspace once that one is gone.
-func TestANewTabFromOurTabGoesToTheWorkspaceItWasOpenedFrom(t *testing.T) {
-	l := &list{work, ""}
-	m := New(&fakeEngine{}, l, &pinList{})
+// One of our tabs is in the workspace of the tab it was opened from: New Tab from it goes
+// there, and it goes to another as it is, whatever storage the two have. The count is of the
+// tabs a delete closes, so it isn't in it.
+func TestOurTabIsInAWorkspaceAsAnyTab(t *testing.T) {
+	e := &loads{}
+	m := New(e, &list{work, ""}, &pinList{})
 	m.AddWindow(1)
 	m.CreateIn(1, "")
 	s := m.OpenPage(1, "settings")
 	workspace := func(id engine.TabID) string { t, _ := m.Get(id); return t.Workspace }
+	if c := m.CountByWorkspace(); c[""] != 1 || c[work] != 0 {
+		t.Fatalf("the counts are %v", c)
+	}
 	if fromIt := m.Create(1); workspace(fromIt) != "" {
 		t.Fatalf("from our tab, in %q", workspace(fromIt))
 	}
 	m.Activate(s)
-	if beside := m.CreateWith(s, "", true); workspace(beside) != "" {
-		t.Fatalf("beside it, in %q", workspace(beside))
+	if m.Reopens(s, work) {
+		t.Fatal("our tab would open again in the other workspace")
 	}
-	l.remove("")
+	m.ToWorkspace(s, work)
+	if tab, ok := m.Get(s); !ok || tab.Workspace != work || tab.Page != "settings" {
+		t.Fatalf("moved: %+v, there %v", tab, ok)
+	}
 	m.Activate(s)
-	if gone := m.Create(1); workspace(gone) != work || workspace(s) != "" {
-		t.Fatalf("with Main gone, in %q; our tab remembers %q", workspace(gone), workspace(s))
+	if fromIt := m.Create(1); workspace(fromIt) != work {
+		t.Fatalf("from our tab once moved, in %q", workspace(fromIt))
 	}
 }
 
-// One of our tabs is in no workspace, so in no tab group.
-func TestOurTabIsInNoGroup(t *testing.T) {
+// One of our tabs joins groups as any tab does: it can lead one, a new tab beside it joins
+// its group, and so does a link it opens.
+func TestOurTabJoinsGroups(t *testing.T) {
 	m := oneWindow(&fakeEngine{})
 	a := m.CreateIn(1, work)
 	s := m.OpenPage(1, "settings")
 	b := m.CreateIn(1, work)
-	if g := m.CreateGroup([]engine.TabID{s, a}, "", ""); g != "" {
-		t.Fatalf("a group led by our tab: %q", g)
+	g := m.CreateGroup([]engine.TabID{s, a}, "", "")
+	m.AddToGroup(b, g)
+	if got := m.GroupTabs(g); !slices.Equal(got, []engine.TabID{s, a, b}) {
+		t.Fatalf("the group has %v", got)
 	}
-	g := m.CreateGroup([]engine.TabID{a, s, b}, "", "")
-	m.AddToGroup(s, g)
-	if groups := m.GroupsIn(1); len(groups) != 1 || !slices.Equal(groups[0].Tabs, []engine.TabID{a, b}) {
-		t.Fatalf("groups %+v", groups)
+	beside := m.CreateWith(s, "", true)
+	link := m.OpenBeside(s, "https://a.test/")
+	for _, id := range []engine.TabID{beside, link} {
+		if tab, _ := m.Get(id); tab.Group != g || tab.Workspace != work {
+			t.Fatalf("opened from ours: %+v", tab)
+		}
 	}
-	if beside := m.CreateWith(s, "", true); len(m.GroupsIn(1)[0].Tabs) != 2 || m.ActiveID() != beside {
-		t.Fatalf("a new tab beside ours joined a group: %+v", m.GroupsIn(1))
+	// Alone, a new tab beside it makes a group of the two.
+	m.leaveGroup(s)
+	two := m.CreateWith(s, "", true)
+	if tab, _ := m.Get(s); tab.Group == "" || !slices.Equal(m.GroupTabs(tab.Group), []engine.TabID{s, two}) {
+		t.Fatalf("a new tab beside ours in no group: %+v", m.GroupsIn(1))
 	}
 }
 
-// A window has one tab of each of our pages: one of ours has no copy, and one moved to a
-// window that has its page shows that window's tab and stays where it was. Moved to a
-// window without, it moves as any tab, keeping its kind.
-func TestOurTabStaysOneAWindow(t *testing.T) {
+// Opening one of our pages goes to the tab open for it, and nothing keeps there from being
+// more: a copy, and one moved to a window that has its page, are tabs as any.
+func TestOurPageCanHaveManyTabs(t *testing.T) {
 	e := &fakeEngine{}
 	m := oneWindow(e)
-	m.CreateIn(1, "")
+	web := m.CreateIn(1, "")
 	s := m.OpenPage(1, "settings")
 	m.Duplicate()
-	if len(m.AllIn(1)) != 2 || m.ActiveID() != s || e.next != 2 {
-		t.Fatalf("a duplicate of ours: tabs %v, active %v", ids(m.AllIn(1)), m.ActiveID())
+	copied := m.Active()
+	if copied.ID == s || copied.Page != "settings" || copied.URL != "chrome://settings/" || len(m.AllIn(1)) != 3 {
+		t.Fatalf("a duplicate of ours: %+v of tabs %v", copied, ids(m.AllIn(1)))
+	}
+	// The one in front, if it is one, and else the first.
+	if got := m.OpenPage(1, "settings"); got != copied.ID {
+		t.Fatalf("opened from the copy, went to %v", got)
+	}
+	m.Activate(web)
+	if got := m.OpenPage(1, "settings"); got != s || len(m.AllIn(1)) != 3 {
+		t.Fatalf("opened from a site, went to %v of %v", got, ids(m.AllIn(1)))
+	}
+	// Another workspace has its own.
+	m.CreateIn(1, work)
+	if got, _ := m.Get(m.OpenPage(1, "settings")); got.ID == s || got.ID == copied.ID || got.Workspace != work {
+		t.Fatalf("opened in another workspace: %+v", got)
 	}
 	m.AddWindow(2)
 	m.CreateIn(2, "")
 	there := m.OpenPage(2, "settings")
-	other := m.Create(2)
 	m.Move(s, 2, 0)
-	if m.WindowOf(s) != 1 || m.ActiveIn(2) != there || len(m.AllIn(2)) != 3 || m.ActiveIn(1) != s {
+	if m.WindowOf(s) != 2 || m.ActiveIn(2) != s || m.WindowOf(there) != 2 || len(m.AllIn(2)) != 3 {
 		t.Fatalf("moved where its page is: in window %v, window 2 %v active %v", m.WindowOf(s), ids(m.AllIn(2)), m.ActiveIn(2))
 	}
-	m.AddWindow(3)
-	m.Move(s, 3, 0)
-	if moved, _ := m.Get(s); m.WindowOf(s) != 3 || moved.Page != "settings" || m.ActiveIn(2) != there || other == 0 {
-		t.Fatalf("moved where its page isn't: %+v in window %v", moved, m.WindowOf(s))
+	m.Close(copied.ID)
+	if tab, ok := m.Get(s); !ok || tab.Page != "settings" {
+		t.Fatalf("closing one took the other: %+v", tab)
+	}
+}
+
+// Closing tabs counts one of ours as any: with the last site gone the window stays on ours,
+// and only the last tab of all, ours or not, empties it for it to close.
+func TestClosingTheLastTabCountsOurTab(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	var emptied []engine.WindowID
+	m.OnEmpty(func(w engine.WindowID) { emptied = append(emptied, w) })
+	web := m.CreateIn(1, "")
+	s := m.OpenPage(1, "settings")
+	m.CreateGroup([]engine.TabID{web, s}, "", "")
+	m.Activate(web)
+	m.Close(web)
+	if m.ActiveID() != s || len(emptied) != 0 {
+		t.Fatalf("the last site closed: active %v, emptied %v", m.ActiveID(), emptied)
+	}
+	m.Close(s)
+	if !slices.Equal(emptied, []engine.WindowID{1}) || len(m.GroupsIn(1)) != 0 {
+		t.Fatalf("ours, the last tab, closed: emptied %v, groups %+v", emptied, m.GroupsIn(1))
 	}
 }
 

@@ -204,6 +204,37 @@ exports.run = async (shell, name) => {
     return v[one] && v[one].x === v[extra]?.x && v[one].y > v[extra].y;
   }), JSON.stringify(await pages()));
 
+  // One of our pages goes where any tab does: into a folder, and into the page of a tab in one.
+  await row(three).click();
+  await until(async () => (await active()) === three);
+  await send({ t: 'run', text: 'app.settings' });
+  const ours = async () => (await lib.regions()).tabs.find((t) => t.page === 'settings');
+  await until(async () => (await active()) === (await ours())?.id);
+  const its = (await ours()).id;
+  const group = async (id) => (await lib.regions()).tabs.find((t) => t.id === id).group;
+  await settle(page);
+  await pick(row(its));
+  await over(head);
+  check('over a folder with Settings in hand, Add to', await until(async () => /^Add to /.test(await say())), await say());
+  await page.mouse.up();
+  check('and it takes Settings', await until(async () => !!(await group(its)) && (await group(its)) === (await group(extra))), JSON.stringify(await ours()));
+  await gone();
+  await settle(page);
+  await pick(row(its));
+  await over(row(extra));
+  await until(async () => (await active()) === extra);
+  const beside = (await pages())[extra];
+  await to(beside.x + beside.w * 0.85, beside.y + beside.h / 2);
+  check('and a page of a tab in a folder has its boxes for Settings', await until(async () => (await say()) === 'Split right'), await say());
+  await page.mouse.up();
+  check('where it goes beside it', await until(async () => {
+    const v = await pages();
+    return v[its] && v[its].x > v[extra]?.x;
+  }), JSON.stringify(await pages()));
+  await send({ t: 'closeTab', id: its });
+  await until(async () => !(await order()).includes(its));
+  await settle(page);
+
   // Curve's Command Bar, open on a new tab, is out of sight while a tab is in hand, and as it
   // was once the new tab is the active one again.
   if (shell === 'arshell') {

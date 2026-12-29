@@ -30,9 +30,9 @@ type Tab struct {
 	// is given when the tab is made and never changes.
 	Page string `json:"page,omitempty"`
 	// Workspace is the id of the workspace the tab is in: "" is the profile's own storage,
-	// Main's. It is given when the tab is made and never changes, whichever window the tab
-	// is in. One of our tabs is in no workspace: this is the one of the tab it was opened
-	// from, where New Tab from it goes (HomeOf).
+	// Main's. It stays the same whichever window the tab is in, and changes only when the tab
+	// is taken to another (ToWorkspace). One of our tabs starts in that of the tab it was
+	// opened from.
 	Workspace string `json:"workspace"`
 	URL       string `json:"url"`
 	Title     string `json:"title"`
@@ -519,38 +519,33 @@ func (m *Manager) Create(w engine.WindowID) engine.TabID {
 // or the first when w has none.
 func (m *Manager) NewTabWorkspace(w engine.WindowID) string {
 	if t := m.tabs[m.ActiveIn(w)]; t != nil {
-		return m.HomeOf(t.ID)
+		return t.Workspace
 	}
 	return m.workspaces.First()
-}
-
-// HomeOf is the workspace a tab's new tabs go in: the one it is in, or for one of ours the
-// one it was opened from, or the first when that one is gone.
-func (m *Manager) HomeOf(id engine.TabID) string {
-	t := m.tabs[id]
-	if t.Page != "" && !m.workspaces.Has(t.Workspace) {
-		return m.workspaces.First()
-	}
-	return t.Workspace
 }
 
 // FirstWorkspace is the first workspace in the profile's list, where a tab opens when
 // nothing picks one.
 func (m *Manager) FirstWorkspace() string { return m.workspaces.First() }
 
-// PageIn is window w's tab of one of our pages, or 0 when it has none.
+// PageIn is the tab of one of our pages to go to in window w: the active one if it shows the
+// page, else the first in the workspace the window is in, or 0. There can be more.
 func (m *Manager) PageIn(w engine.WindowID, page string) engine.TabID {
-	for _, id := range m.windows[w].order {
-		if m.tabs[id].Page == page {
+	win, workspace := m.windows[w], m.NewTabWorkspace(w)
+	if t := m.tabs[win.active]; t != nil && t.Page == page {
+		return t.ID
+	}
+	for _, id := range win.order {
+		if t := m.tabs[id]; t.Page == page && t.Workspace == workspace {
 			return id
 		}
 	}
 	return 0
 }
 
-// OpenPage shows one of our pages in window w, which has one tab for each: its tab, or a
-// new one beside the active tab, opened from it. Either is made active. A new one is the
-// tab PreparePage made, when there is one, its page already loaded.
+// OpenPage shows one of our pages in window w: the tab open for it in the workspace the
+// window is in, or a new one there beside the active tab. Either is made active. A new one
+// is the tab PreparePage made, when there is one, its page already loaded.
 func (m *Manager) OpenPage(w engine.WindowID, page string) engine.TabID {
 	workspace := m.NewTabWorkspace(w)
 	w = m.taking(w, true)
@@ -975,11 +970,10 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 		return
 	}
 	from := m.windowOf[id]
-	// A window has one tab of each of our pages, and one for each pin: a tab moved to a
-	// window that has a tab of its page or its pin shows that window's tab, and stays where
-	// it was.
-	if from != w {
-		if there := m.twinIn(w, t); there != 0 {
+	// A window has one tab for each pin: a tab moved to a window that has one of its pin
+	// shows that window's tab, and stays where it was.
+	if from != w && t.Pin != "" {
+		if there := m.PinIn(w, t.Pin); there != 0 {
 			m.Activate(there)
 			return
 		}
@@ -990,10 +984,6 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 			next = heir
 		}
 		m.leaveGroup(id)
-		if held := m.windows[w].held[t.Page]; t.Page != "" && held != 0 {
-			delete(m.windows[w].held, t.Page)
-			m.drop(held)
-		}
 	}
 	i := m.detach(id)
 	m.windowOf[id] = w
@@ -1007,18 +997,6 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 		f(id, from, i, w)
 	}
 	m.left(from, id, next, false)
-}
-
-// twinIn is window w's tab of the same one of our pages as tab t, or open for the same pin,
-// or 0 when it has none.
-func (m *Manager) twinIn(w engine.WindowID, t *Tab) engine.TabID {
-	switch {
-	case t.Page != "":
-		return m.PageIn(w, t.Page)
-	case t.Pin != "":
-		return m.PinIn(w, t.Pin)
-	}
-	return 0
 }
 
 // detach takes a tab out of its window's lists, and says where it was in its order.
@@ -1056,7 +1034,7 @@ func (m *Manager) neighbour(id engine.TabID, with ...engine.TabID) engine.TabID 
 	slices.Reverse(before)
 	stay := slices.DeleteFunc(slices.Concat(after, before), func(t engine.TabID) bool { return slices.Contains(with, t) })
 	for _, t := range stay {
-		if m.HomeOf(t) == m.HomeOf(id) {
+		if m.tabs[t].Workspace == m.tabs[id].Workspace {
 			return t
 		}
 	}
@@ -1105,7 +1083,7 @@ func (m *Manager) All() []Tab {
 }
 
 // CountByWorkspace returns how many web tabs each workspace has open, in every window, by
-// the workspace's id, copying none. Our tabs are in none.
+// the workspace's id, copying none: those that close if it is deleted, as our pages don't.
 func (m *Manager) CountByWorkspace() map[string]int {
 	counts := map[string]int{}
 	for _, t := range m.tabs {
@@ -1246,16 +1224,16 @@ func (m *Manager) Stop() {
 	}
 }
 
-// Duplicate opens a copy of the active web tab, history and all, as the last tab, in its
-// workspace, and shows it. A tab of ours has no copy: a window has one of each.
+// Duplicate opens a copy of the active tab, history and all, as the last tab, in its
+// workspace, and shows it.
 func (m *Manager) Duplicate() {
 	t := m.tabs[m.ActiveID()]
-	if t == nil || t.Page != "" {
+	if t == nil {
 		return
 	}
 	id := m.eng.DuplicateTab(t.ID)
 	c := m.add(id, m.windowOf[t.ID])
-	c.URL, c.Workspace = t.URL, t.Workspace
+	c.URL, c.Workspace, c.Page = t.URL, t.Workspace, t.Page
 	if t.Group != "" {
 		m.join(id, t.Group, t.ID)
 	}
@@ -1304,7 +1282,7 @@ func (m *Manager) OpenIn(u string, foreground bool) engine.TabID {
 // load it without the tab's cookies.
 func (m *Manager) OpenFor(tab engine.TabID, u string) {
 	if m.tabs[tab] != nil {
-		m.open(tab, tab, u, m.HomeOf(tab), true)
+		m.open(tab, tab, u, m.tabs[tab].Workspace, true)
 	}
 }
 
@@ -1324,11 +1302,14 @@ func (m *Manager) OpenIntoWorkspace(from engine.TabID, u, workspace string) engi
 // OpenBeside opens a URL one of our tabs asked for, which isn't one of our pages, as a web tab
 // beside it, in the workspace it was opened from, and shows it.
 func (m *Manager) OpenBeside(ours engine.TabID, u string) engine.TabID {
-	workspace := m.HomeOf(ours)
+	workspace := m.tabs[ours].Workspace
 	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), false)
 	t := m.add(id, m.windowOf[ours])
 	t.URL, t.Workspace = address(u), workspace
 	m.beside(id, ours)
+	if g := m.tabs[ours].Group; g != "" {
+		m.join(id, g, ours)
+	}
 	m.Activate(id)
 	m.loadURL(id, u)
 	return id

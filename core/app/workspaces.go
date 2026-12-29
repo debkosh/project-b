@@ -148,8 +148,8 @@ func (a *App) workspaceSettingsPart(e engine.Engine) settings.Part {
 // pins go; then the engine erases its storage, once those tabs are gone, unless another
 // workspace uses it too. A window always
 // has a tab, and the person closed none, so one that held only its tabs gets a new tab, in
-// the first workspace, before they close. Our own tabs are in no workspace: they stay, and
-// their new tabs go in the first. An installed app's window closes with its one tab.
+// the first workspace, before they close. Our own pages keep nothing in a workspace, and
+// the settings page may be the one asking: they go to the first instead. An installed app's window closes with its one tab.
 func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 	storage, shared := a.Workspaces.StorageOf(id), len(a.Workspaces.SharesWith(id)) > 0
 	if err := a.Workspaces.Delete(id); err != nil {
@@ -160,10 +160,22 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 			a.Tabs.CreateIn(w, a.Workspaces.First())
 		}
 	}
+	// Ours go once the rest have closed, the active ones last: a tab taken to another workspace
+	// gives way to one left in its own, and the Settings the person is in must stay in front.
+	var ours, active []engine.TabID
 	for _, t := range a.Tabs.All() {
-		if t.Page == "" && t.Workspace == id {
+		switch {
+		case t.Workspace != id:
+		case t.Page == "":
 			a.Tabs.Close(t.ID)
+		case a.Tabs.ActiveIn(a.Tabs.WindowOf(t.ID)) == t.ID:
+			active = append(active, t.ID)
+		default:
+			ours = append(ours, t.ID)
 		}
+	}
+	for _, t := range slices.Concat(ours, active) {
+		a.Tabs.ToWorkspace(t, a.Workspaces.First())
 	}
 	a.Pins.RemoveWorkspace(id)
 	a.WebApps.removeWorkspace(id)

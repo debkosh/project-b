@@ -311,27 +311,35 @@ func (a *App) sessionWindow(w engine.WindowID) session.Window {
 		sw.Groups = append(sw.Groups, session.Group{ID: g.ID, Name: g.Name, Color: g.Color, Collapsed: g.Collapsed})
 	}
 	for _, s := range a.Tabs.SplitsIn(w) {
-		if n := sessionNode(s.Root, at); n != nil {
+		if n := sessionNode(s.Root, at); n != nil && len(n.Parts) > 0 {
 			sw.Splits = append(sw.Splits, n)
 		}
 	}
 	return sw
 }
 
-// sessionNode is a split's tree as the session keeps it, its tabs by their index, at; nil
-// for one with a tab that isn't kept, one of our pages.
+// sessionNode is a split's tree as the session keeps it, its tabs by their index, at, without
+// those that aren't kept, our pages: a row or a column left with one part is that part, and
+// nil is one left with none.
 func sessionNode(n *tabs.Node, at map[engine.TabID]int) *session.Node {
 	i, kept := at[n.Tab]
 	if len(n.Parts) == 0 && !kept {
 		return nil
 	}
-	out := &session.Node{Tab: i, Dir: string(n.Dir), Sizes: n.Sizes}
-	for _, p := range n.Parts {
-		q := sessionNode(p, at)
-		if q == nil {
-			return nil
+	if len(n.Parts) == 0 {
+		return &session.Node{Tab: i}
+	}
+	out := &session.Node{Dir: string(n.Dir)}
+	for j, p := range n.Parts {
+		if q := sessionNode(p, at); q != nil {
+			out.Parts, out.Sizes = append(out.Parts, q), append(out.Sizes, n.Sizes[j])
 		}
-		out.Parts = append(out.Parts, q)
+	}
+	switch len(out.Parts) {
+	case 0:
+		return nil
+	case 1:
+		return out.Parts[0]
 	}
 	return out
 }

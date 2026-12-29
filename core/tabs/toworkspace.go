@@ -2,8 +2,9 @@ package tabs
 
 import "projectb/engine"
 
-// ToWorkspace takes a web tab to another workspace, out of its group and its split. Where
-// the two share their storage the tab goes as it is. Elsewhere it can't, as the engine fixes
+// ToWorkspace takes a tab to another workspace, out of its group and its split. Where the
+// two share their storage the tab goes as it is, and one of our pages always does, as it
+// uses neither's. Elsewhere it can't, as the engine fixes
 // a tab's storage when it makes it: its address opens there in a new tab behind the active
 // one, and the tab closes, for Recently Closed. The person has agreed to lose what its page
 // would (Reopens).
@@ -27,15 +28,15 @@ func (m *Manager) Reopens(id engine.TabID, workspace string) bool {
 	return m.goes(id, workspace) && !m.sharedWith(id, workspace)
 }
 
-// goes says whether a tab can go to a workspace: one of our pages and an app's window can't,
-// and a tab there already doesn't.
+// goes says whether a tab can go to a workspace: an app's window can't, and a tab there
+// already doesn't.
 func (m *Manager) goes(id engine.TabID, workspace string) bool {
 	t := m.tabs[id]
-	return t != nil && !t.held && t.App == "" && t.Page == "" && t.Workspace != workspace && m.workspaces.Has(workspace)
+	return t != nil && !t.held && t.App == "" && t.Workspace != workspace && m.workspaces.Has(workspace)
 }
 
 func (m *Manager) sharedWith(id engine.TabID, workspace string) bool {
-	return m.workspaces.StorageOf(m.tabs[id].Workspace) == m.workspaces.StorageOf(workspace)
+	return m.tabs[id].Page != "" || m.workspaces.StorageOf(m.tabs[id].Workspace) == m.workspaces.StorageOf(workspace)
 }
 
 func (m *Manager) toWorkspace(id engine.TabID, workspace string) {
@@ -50,7 +51,7 @@ func (m *Manager) toWorkspace(id engine.TabID, workspace string) {
 			next = heir
 		}
 		m.leaveGroup(id)
-		if from := t.Workspace; id == win.active && next != 0 && m.HomeOf(next) == from {
+		if from := t.Workspace; id == win.active && next != 0 && m.tabs[next].Workspace == from {
 			t.Workspace = workspace
 			m.Activate(next)
 		}

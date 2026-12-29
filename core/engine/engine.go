@@ -297,7 +297,7 @@ type Engine interface {
 	// spare renderer, so its first page is quicker.
 	CreateTab(workspace string, empty bool) TabID
 	// CreateInternalTab makes a hidden tab of ours: one for our own pages, in their own
-	// context, where the shells load, in no workspace, and that context's for its life. A
+	// context, where the shells load, with no workspace's storage, and that context's for its life. A
 	// window's layout shows it, and LoadURL takes it to its page, chrome://<page>/.
 	CreateInternalTab() TabID
 	// SetFirstWorkspace says which workspace a tab the engine makes on its own goes in, one

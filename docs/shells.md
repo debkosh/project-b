@@ -217,8 +217,7 @@ own name for the error, such as `ERR_NAME_NOT_RESOLVED`, to show under the sente
 never to match on. `page` says the tab is one of ours, and which of our pages it shows:
 `settings`, the only one so far; it is absent for a web tab. A tab of ours is drawn,
 switched, laid out and closed as any tab is ([windows.md](windows.md#our-own-pages-are-tabs-decided-2026-11-14)),
-but it is in no workspace and no group: its `workspace` is the one it was opened from, where
-New Tab from it goes, so `workspaceOf` gives a shell no dot for it. Rule 19 says how a shell
+and is in workspaces, groups and splits as any tab. Rule 19 says how a shell
 shows it. `notice` is what to draw over its page while it has nothing to show, `{kind,
 title, detail, actions}`, absent otherwise
 ([daily-driver.md](daily-driver.md#error-pages-and-certificate-warnings)); its `kind` is
