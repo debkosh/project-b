@@ -5847,6 +5847,73 @@ def devtools_checks():
     app.close()
 
 
+def devtools_closing_checks():
+    """The developer tools go in every way a tab goes, many times over: with their page, alone,
+    with their window, and as the app quits. Detaching sent the tools a last message, which opened
+    a second connection to a frame that had let go of its first. The renderer stops there in a build
+    with Chromium's checks on, if it still lives to hear it, so once proves nothing; the look through
+    the app's log at the run's end finds it (check_app_logs). The Mac only."""
+    if sys.platform != "darwin":
+        return
+    rounds = 8
+
+    def start():
+        app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+        send = lambda msg: app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+
+        def soon(what, timeout=10):
+            deadline = time.time() + timeout
+            while not (got := what()) and time.time() < deadline:
+                time.sleep(0.05)
+            return got
+
+        def opened(words):
+            """A page and its tools, both loaded: the tools go by the page's title once they are."""
+            tab = open_in(app, "", PAGES + words)
+            send({"t": "run", "text": "dev.tools"})
+            theirs = soon(lambda: next((t["id"] for t in tabs_of(app)["tabs"] if t.get("tools") == tab and t["title"].startswith("Tools: ")), 0))
+            app.wait("document.readyState==='complete'&&typeof DevToolsAPI!=='undefined'", 20, tab=theirs)
+            time.sleep(0.5)  # They attach, and hear of the page, just after.
+            return tab, theirs
+
+        return app, send, soon, opened
+
+    app, send, soon, opened = start()
+    kept = opened("tools-one")
+    there = lambda: {t["id"]: t for t in tabs_of(app)["tabs"]}
+    gone = lambda *ids: soon(lambda: not set(ids) & set(there()))
+
+    def by_window(tab, theirs):
+        windows = len(json.loads(app.cmd("windows")))
+        send({"t": "activateTab", "id": tab})
+        send({"t": "run", "text": "tab.moveToNewWindow"})
+        if soon(lambda: len(json.loads(app.cmd("windows"))) == windows + 1):
+            send({"t": "run", "text": "window.close"})
+            soon(lambda: len(json.loads(app.cmd("windows"))) == windows)
+
+    for how, close, both in (("closing the page", lambda tab, theirs: send({"t": "closeTab", "id": tab}), True),
+                             ("closing the tools", lambda tab, theirs: send({"t": "closeTab", "id": theirs}), False),
+                             ("closing their window", by_window, True)):
+        fine = 0
+        for _ in range(rounds):
+            tab, theirs = opened("tools-two")
+            close(tab, theirs)
+            fine += bool(theirs) and gone(*((tab, theirs) if both else (theirs,)))
+            if not both:
+                send({"t": "closeTab", "id": tab})
+                gone(tab)
+        check(f"{how} takes the tools along, {rounds} times", fine == rounds, fine)
+        left = there()
+        check("and leaves another page and its tools as they were", all(i in left and not left[i]["crashed"] for i in kept)
+              and app.js("typeof DevToolsAPI", tab=kept[1]) == "object", left)
+    app.close()
+
+    for _ in range(3):
+        app, _, _, opened = start()
+        opened("tools-one")
+        app.close()  # Fails the run on any end but a clean one.
+
+
 def inspect_checks():
     """Inspect, the last row of a page's menu, opens the developer tools with what was pressed
     selected, shows another in those open, and finds one inside a frame. The Mac only."""
@@ -6842,12 +6909,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

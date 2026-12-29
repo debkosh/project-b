@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-six so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-seven so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -24,7 +24,8 @@ The seams:
   a question about an extension that lost the keyboard to a press just as it opened,
   a Mac app VoiceOver found nothing in, a task manager with no figures and a crash at quit,
   a question for the location that came twice,
-  a page on a phone not told the app was left.
+  a page on a phone not told the app was left,
+  a last message to developer tools whose tab had gone.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -134,6 +135,23 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## A last message went to developer tools whose tab had gone, 2026-12-29
+
+- **Seen:** by the tester, in a build with Chromium's own checks on: the tools' process stopped as
+  their tab closed, on "AssociatedReceiver for blink.mojom.LocalFrame is already bound". A published
+  build has those checks off and goes on.
+- **Cause:** as the tools' tab closes we detach from the page they are for, and Chromium answers with
+  one more message for the tools. By then their frame has let go of its connection, so passing the
+  message on opened a second.
+- **Seam:** engine and Chromium: a frame can still be asked for once it is no longer live.
+- **Fix:** nothing is said to the tools once their frame isn't live, as in Chrome's own
+  (`DevToolsScreens::Call`).
+- **Why it was missed:** our code is after content_shell's, which has no such guard, and not Chrome's.
+  The app's log was looked through after every run, but the process doesn't always stop, 42 times in 88
+  closings, and each run closed the tools only a few times.
+- **Guard:** drive_first_app's `devtools` part closes them in every way, many times over
+  (`devtools_closing_checks`), and the look through the app's log finds it.
 
 ## A panel with 13 logins ran off the window's foot, 2026-12-28
 

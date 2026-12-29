@@ -166,9 +166,14 @@ class DevToolsScreens : public content::WebContentsObserver,
     }
   }
 
-  // Runs DevToolsAPI's method in the screens.
+  // Runs DevToolsAPI's method in the screens, while their page is there: detaching sends them a
+  // last message, which comes once a closing tab's frame has let go of its connection, and would
+  // open a second. Chrome's drops it so too (devtools_ui_bindings.cc).
   void Call(const char* method, base::ListValue args) {
     content::RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
+    if (!frame->IsRenderFrameLive()) {
+      return;
+    }
     frame->AllowInjectingJavaScript();
     frame->ExecuteJavaScriptMethod(u"DevToolsAPI", base::ASCIIToUTF16(method),
                                    std::move(args), base::NullCallback());
