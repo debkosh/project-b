@@ -4236,6 +4236,77 @@ def site_clear_checks():
     app.close()
 
 
+def site_caches_checks():
+    """What one site can tell of another from what the network keeps (docs/settings.md): a file
+    of site C's, kept for a day, that a page of site A loaded is fetched again for a page of
+    site B, over a connection of B's own, and once each. A name and password given to C go
+    with C's own page and not with A's."""
+    fetched, signed = [], []
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # Connections stay open, so one could be used again.
+
+        def log_message(self, *a):
+            pass
+
+        def reply(self, body, code=200, **headers):
+            self.send_response(code)
+            for name, value in {"Content_Type": "text/html", "Cache_Control": "no-store", **headers}.items():
+                self.send_header(name.replace("_", "-"), value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path, _, query = self.path.partition("?")
+            here = f"http://c.localhost:{port}"
+            if path == "/shared.js":
+                fetched.append(self.headers.get("Referer", ""))
+                self.reply(b"window.shared=1", Content_Type="text/javascript", Cache_Control="public, max-age=86400")
+            elif path == "/who":  # Which connection the page reached C over.
+                self.reply(str(self.client_address[1]).encode(), Access_Control_Allow_Origin="*")
+            elif path == "/page":
+                self.reply(f"<!doctype html><title>page</title><script src='{here}/shared.js'></script>"
+                           f"<script>fetch('{here}/who').then(r=>r.text()).then(p=>window.said=p)</script>".encode())
+            elif path == "/secret.js":
+                given = bool(self.headers.get("Authorization"))
+                signed.append((query, given))
+                if query == "own" and not given:
+                    self.reply(b"", 401, WWW_Authenticate='Basic realm="Kitchen"')
+                else:
+                    self.reply(b"window.got=1", Content_Type="text/javascript")
+            elif path == "/loads":
+                self.reply(f"<!doctype html><title>loads</title><script src='{here}/secret.js?{query}'></script><script>window.ran=1</script>".encode())
+            else:
+                self.reply(b"", 404)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    server.daemon_threads = True
+    port = server.server_port
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    seen = []
+    for n, site in enumerate(("a", "a", "b", "b")):
+        before = len(fetched)
+        visit(app, f"http://{site}.localhost:{port}/page?{n}")
+        app.wait("!!window.said", 20, page=True)
+        seen.append((site, len(fetched) - before, app.js("window.said", page=True)))
+    times = [n for _, n, _ in seen]
+    check("a site's page fetches another's file once, and has it from the cache the next time", times[:2] == [1, 0], seen)
+    check("another site's page fetches it for itself, and then has it too", times[2:] == [1, 0], seen)
+    check("over a connection the first site didn't use", not {p for s, _, p in seen if s == "a"} & {p for s, _, p in seen if s == "b"}, seen)
+
+    visit(app, f"http://c.localhost:{port}/page?signs-in")
+    app.js("(()=>{const x=new XMLHttpRequest();x.open('GET','/secret.js?own',false,'cook','soup');x.send();return x.status})()", page=True)
+    for site in ("c", "a"):
+        visit(app, f"http://{site}.localhost:{port}/loads?{site}")
+        app.wait("window.ran===1", 20, page=True)
+    check("a name and password given to a site go with its own page", ("own", True) in signed and ("c", True) in signed, signed)
+    check("and not with another site's that loads its file", ("a", False) in signed and ("a", True) not in signed, signed)
+    app.close()
+    server.shutdown()
+
+
 def quit_erasure_checks():
     """Clear cookies when the app quits, on the real engine (docs/settings.md): with it on and
     127.0.0.1 kept, a quit erases what localhost kept, in every workspace, before the app
@@ -6909,12 +6980,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "sitecaches": [site_caches_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, site_caches_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

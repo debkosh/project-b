@@ -159,6 +159,13 @@ the version on About's line, and Update ready while one is.
   domain, since cookies are kept by domain and no host's can go alone. The cache goes whole in
   each workspace, web files and compiled scripts, as what a site used can be another's file:
   other sites fetch theirs again, once, and stay signed in (2026-12-29). The settings stay.
+- **What one site can tell of another.** The web cache, the scripts kept compiled and the open
+  connections are kept by the site in the address field, as in Chrome, so a file two sites use is
+  fetched once for each, and neither can tell by its speed that the other was visited. A name and
+  password given to a site's server go with that site's own pages alone. The engine turns these on
+  at its start (`NetworkAsInChrome`, `engine/common/main_delegate.cc`), as content leaves them to
+  the app. `tools/drive_first_app.py sitecaches` checks it in the real app, and
+  `tools/check_site_caches_android.py` on a phone.
 
 ## Downloads
 

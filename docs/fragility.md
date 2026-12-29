@@ -3865,3 +3865,20 @@ the item's partition list before and after the update.
   1,024.
 - **Guard:** that script is longer now, and the first part checks that it is kept with the popup
   still there. On a phone, `extensions_on_the_phone` opens a store extension's popup.
+
+## One site could tell what another had loaded, 2026-12-28
+
+- **Seen:** by reading the code, then in a test with three sites, 5 times of 5. A file one site had
+  loaded came from the cache for the next, at once and over the same open connection, so a site
+  could learn by timing which others had been visited. A name and password given to a site's server
+  also went along when another site loaded its file. Up to 0.3.22; on Linux, where the code was the
+  same, up to 0.3.17.
+- **Cause:** content leaves to the app whether the cache, the connections and those sign-ins are
+  kept by site. Chrome turns that on in its own start-up, and we never had.
+- **Seam:** content leaves these to the app, and says nothing when the app doesn't choose.
+- **Fix:** `NetworkAsInChrome` (`engine/common/main_delegate.cc`), and
+  `split_auth_cache_by_network_anonymization_key` for each network context (c3d4fb7ff). The scripts
+  kept compiled are by site from their first day (951cab0d6).
+- **Why it was missed:** nothing looked wrong. Pages loaded, and a little faster.
+- **Guard:** `tools/drive_first_app.py sitecaches`, and on a phone
+  `tools/check_site_caches_android.py`.
