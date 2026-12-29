@@ -2217,9 +2217,14 @@ if __name__ == "__main__":
     # packages are fetched from it.
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
-        # One part by name, such as "fonts_ninja", or all of them.
+        # Parts by name, such as "fonts_ninja", or all of them.
         parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, tools_address_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
-        parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
+        names = [p.__name__.removesuffix("_checks") for p in parts]
+        # Several names matched no part, and a run of nothing said "all passed" (2026-12-29).
+        unknown = [a for a in sys.argv[1:] if a not in names]
+        if unknown:
+            sys.exit(f"no part {', '.join(unknown)}; the parts are: {', '.join(names)}")
+        parts = [p for p, name in zip(parts, names) if not sys.argv[1:] or name in sys.argv[1:]]
         app = App(new_profile())
         official = app.cmd("official") == "1"
         app.close()
