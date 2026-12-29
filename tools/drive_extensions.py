@@ -298,6 +298,18 @@ def open_popup(app):
     return popup_box(app)
 
 
+def kept_compiled(profile, address):
+    """Whether the profile keeps the script at address compiled."""
+    for name in glob.glob(os.path.join(profile, "chromium", "Code Cache", "js", "*")):
+        try:
+            with open(name, "rb") as f:
+                if address.encode() in f.read(4096):
+                    return True
+        except (FileNotFoundError, IsADirectoryError):
+            pass
+    return False
+
+
 def pages_seen(app):
     """Loads a page and returns how many pages the test extension says it has counted."""
     visit(app, drive_first_app.URL_A)
@@ -465,6 +477,13 @@ def extension_checks():
     app.wait(f"{icon}!=={json.dumps(first_icon)}&&{icon}.startsWith('data:image/png')", 20)
     check("the icon it draws on a canvas becomes its button's, by action.setIcon with imageData", True)
     check("the shell marks the button whose popup is open", app.js("!!document.querySelector('.pbx-action.pbx-open')"))
+    # Which it is only once the browser takes it: a page that offers one it doesn't take is ended.
+    script = json.loads(app.cmd("evalpopup", "document.querySelector('script').src"))
+    deadline = time.time() + 20
+    while not kept_compiled(profile, script) and time.time() < deadline:
+        time.sleep(0.5)
+    still = json.loads(app.cmd("evalpopup", "document.getElementById('pages').textContent") or '""')
+    check("the popup's script is kept compiled, and the popup is still there", kept_compiled(profile, script) and still == pages, (script, still, pages))
 
     # A second press on the button closes the popup, and it stays closed.
     click(app, ".pbx-action")

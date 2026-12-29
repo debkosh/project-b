@@ -3829,3 +3829,21 @@ the item's partition list before and after the update.
 - **Why it was missed:** the design of splits took one with our page in it as rare, and no test
   restarted with one.
 - **Guard:** `TestOurPagesInGroupsAndSplitsLoseNoWebTabOverARestart`.
+
+## An extension's popup opened empty, 2026-12-29
+
+- **Seen:** on Android 10, twice, in a build of what waited to land, never published: the popup's
+  sheet with nothing in it, in both Mobile layouts.
+- **Cause:** scripts had just begun to be kept compiled on disk. The renderer lets an extension's
+  pages offer theirs (`engine/extensions/renderer/content_renderer_client.cc`), and the browser
+  hadn't been told to take them, which it treats as a page breaking the rules and ends it.
+- **Seam:** a scheme is registered for this twice, in the renderer and in
+  `ContentClient::AddAdditionalSchemes`. Nothing says so when one is missing.
+- **Fix:** `code_cache_schemes` has the extensions' scheme, as Chrome's has.
+- **Why it was missed:** the change was tried on websites alone, and drive_extensions wasn't run
+  with it. Two of its parts fail on such a build, every_function and web_store, neither by name:
+  a page that stops after one call, and a popup that opens and answers nothing. Its own popup
+  checks pass: the test extension's script had 503 characters, and Chromium offers none under
+  1,024.
+- **Guard:** that script is longer now, and the first part checks that it is kept with the popup
+  still there. On a phone, `extensions_on_the_phone` opens a store extension's popup.
