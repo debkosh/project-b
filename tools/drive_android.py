@@ -23,6 +23,7 @@ import http.server
 import json
 import mimetypes
 import os
+import random
 import re
 import select
 import shlex
@@ -4874,48 +4875,53 @@ def page_share():
 
 
 PAGES["/spell-page"] = """<title>Spelling</title><meta name=viewport content='width=device-width'>
-<textarea id=t rows=2 style='font-size:32px;width:95%'></textarea><p id=said style='font-size:24px'>empty</p>
+<textarea id=t rows=2 autocorrect=off autocapitalize=off style='font-size:32px;width:95%'></textarea><p id=said style='font-size:24px'>empty</p>
 <input id=shown type=password spellcheck=true style='font-size:32px;width:95%' onfocus="this.type='text'">
 <script>for(const f of document.querySelectorAll('textarea,input'))f.oninput=()=>document.getElementById('said').textContent=f.id+' has '+f.value.trim()</script>"""
 
 
 def page_spelling():
     """A misspelt word typed in a page is checked by the checker Android has set, and a tap on it
-    offers that checker's words; the one tapped takes its place."""
+    offers that checker's words; the one tapped takes its place. The word is another each run:
+    Google's keyboard learns one typed often, and its checker then takes it as right. The page
+    turns autocorrect off, or the keyboard may put a word right before it's checked."""
+    word = random.choice(("yesterday", "beautiful", "important", "different", "chocolate", "wonderful", "breakfast", "newspaper"))
+    at = random.choice([i for i in range(2, len(word) - 2) if word[i] != word[i + 1]])
+    typed = word[:at] + word[at + 1] + word[at] + word[at + 2:]
     launch()
     go(BASE + "/spell-page")
     asked("/spell-page")
     field = middle(see("page", kind=FIELD))
     tap(field)
     time.sleep(2)
-    type_text("wrold ")
-    check("the page has the word as typed", until(lambda: find("page", text="t has wrold"), 10) is not None, shown_words("page")[:200])
+    type_text(typed + " ")
+    check("the page has the word as typed", until(lambda: find("page", text="t has " + typed), 10) is not None, shown_words("page")[:200])
     time.sleep(4)
     shot("page-spelling")
     left, top, right, bottom = box(see("page", kind=FIELD))
     tap((left + 60, top + 40))
     # Chromium's own list, a window over the page.
-    listed = lambda: next((n for n in re.findall(r'<node [^>]*text="world"[^>]*>', screen_xml())), None)
+    listed = lambda: next((n for n in re.findall(r'<node [^>]*text="%s"[^>]*>' % word, screen_xml())), None)
     offered = until(listed, 15)
     shot("page-spelling-list")
     check("a tap on it offers the checker's word", offered is not None, shown_words("page")[:200])
     if offered is not None:
         left, top, right, bottom = map(int, re.findall(r"\d+", re.search(r'bounds="([^"]*)"', offered).group(1)))
         tap(((left + right) // 2, (top + bottom) // 2))
-        check("and the word tapped takes its place", until(lambda: find("page", text="t has world"), 10) is not None, shown_words("page")[:200])
+        check("and the word tapped takes its place", until(lambda: find("page", text="t has " + word), 10) is not None, shown_words("page")[:200])
     # A password never goes to the checker, not even one its page asks to check and shows as
     # plain text: the same word there has no list.
     secret = lambda: [n for n in screen_parts()["page"].iter("node") if n.get("class") == FIELD][-1]
     tap(middle(secret()))
     time.sleep(2)
-    type_text("wrold ")
-    check("a shown password's field has the word as typed", until(lambda: find("page", text="shown has wrold"), 10) is not None, shown_words("page")[:200])
+    type_text(typed + " ")
+    check("a shown password's field has the word as typed", until(lambda: find("page", text="shown has " + typed), 10) is not None, shown_words("page")[:200])
     time.sleep(4)
     left, top, right, bottom = box(secret())
     tap((left + 60, (top + bottom) // 2))
     time.sleep(3)
     shot("page-spelling-password")
-    check("and a tap on it offers nothing", listed() is None and find("page", text="shown has wrold") is not None)
+    check("and a tap on it offers nothing", listed() is None and find("page", text="shown has " + typed) is not None)
 
 
 def page_permissions():
