@@ -81,6 +81,11 @@ class Downloads : public content::DownloadManagerDelegate,
       std::optional<ui::PageTransition> page_transition,
       content::CheckDownloadAllowedCallback check_download_allowed_cb) override;
 
+#if BUILDFLAG(IS_MAC)
+  // Chromium's service for a file that finished downloading, as Chrome gives it.
+  download::QuarantineConnectionCallback GetQuarantineConnectionCallback() override;
+#endif
+
   // content::DownloadManager::Observer:
   void OnDownloadCreated(content::DownloadManager* manager,
                          download::DownloadItem* item) override;

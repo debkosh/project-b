@@ -223,6 +223,7 @@ source_set("browser") {
     sources += [
       "browser/devtools_screens.cc",
       "browser/devtools_screens.h",
+      "browser/downloads_mac.mm",
       "browser/driver_mac.mm",
       "browser/mac_app.h",
       "browser/mac_app.mm",
@@ -321,6 +322,7 @@ source_set("browser") {
 
     # The floating video's compositor (video_window_mac.mm), and macOS's Location Services.
     deps += [
+      "//components/services/quarantine",
       "//services/device/public/cpp/geolocation",
       "//ui/accelerated_widget_mac",
       "//ui/compositor",
