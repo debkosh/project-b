@@ -67,6 +67,12 @@ Search finds the row by "HTTPS", "secure connections", "HTTPS-Only" and "HTTPS-F
   allows the host as Continue does (Chrome does the same: someone who types the scheme means
   it).
 
+**A site's own word (HSTS).** A site can say it's to be asked over https only, for a time it
+names. Chromium keeps those sites in the profile's `chromium/Network/TransportSecurity`, as hashes
+of their names: written as the app quits and, in between, every ten minutes at most on a computer
+and every ten seconds at most on a phone. Clear browsing data takes the list with Cached images and
+files ([settings.md](settings.md#privacy)). `tools/drive_first_app.py httpslist` checks both.
+
 ## How it is built
 
 Chromium's mechanism, carried over, not switched on: Chrome's code

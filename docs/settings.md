@@ -116,6 +116,11 @@ the version on About's line, and Update ready while one is.
   cookies with site storage, and apart from them the cache, are erased in every workspace and
   the profile's own storage by the engine's `EraseWorkspace`, from the same time, with their
   tabs left open. The row then says what went, and from when.
+  With Cached images and files ticked go the web cache, the scripts kept compiled and the list of
+  sites that asked for https only, which Chromium clears with the cache and not with cookies. Not
+  ticked, all three stay on the disk, and with them a trace of the sites visited: the cache has
+  full addresses, the list hashes of names. So it does in Chrome, and it's ticked to start with
+  (2026-12-29).
 - **Clear cookies when the app quits**, a desktop's (a phone's app has no quit of its own),
   erases every workspace's cookies and site storage as the app quits, but the sites kept;
   the cache stays. A site is kept from its page in Sites, by a switch there while this is

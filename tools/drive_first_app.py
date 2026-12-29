@@ -44,9 +44,11 @@ Results go to build/real/. Each screenshot is what content rendered, drawn shell
 page by the driver. It is not read back from the window.
 """
 
+import base64
 import datetime
 import errno
 import glob
+import hashlib
 import http.server
 import json
 import os
@@ -56,6 +58,7 @@ import shlex
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -4307,6 +4310,107 @@ def site_caches_checks():
     server.shutdown()
 
 
+def https_list_checks():
+    """The sites that asked for https only (HSTS, docs/https-first.md): one keeps it over a
+    restart, an http request for it going out as https. Clear browsing data with Cached images
+    and files not ticked leaves it, and with it ticked takes it (docs/settings.md)."""
+    folder = tempfile.mkdtemp(prefix="pb-certs-")
+    host = "only.certs.test"
+    cert, key = os.path.join(folder, "only.pem"), os.path.join(folder, "only.key")
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=" + host,
+                    "-addext", "subjectAltName=DNS:" + host, "-keyout", key, "-out", cert], check=True, capture_output=True)
+    public = subprocess.run(["openssl", "x509", "-in", cert, "-noout", "-pubkey"], check=True, capture_output=True).stdout
+    der = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "der"], input=public, check=True, capture_output=True).stdout
+    spki = base64.b64encode(hashlib.sha256(der).digest()).decode()
+    asked = []
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            asked.append(self.path)
+            body = b"<!doctype html><title>Only https</title>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            if self.path == "/":
+                self.send_header("Strict-Transport-Security", "max-age=86400")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    class Server(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+
+        def handle_error(self, request, client_address):
+            pass  # An http request that wasn't made https ends here, at the handshake.
+
+    server = Server(("127.0.0.1", 0), Site)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # The certificate counts as trusted by its key: a site whose certificate fails isn't believed.
+    extra = [f"--host-resolver-rules=MAP {host} 127.0.0.1:{server.server_port}", f"--ignore-certificate-errors-spki-list={spki}"]
+    listed = base64.b64encode(hashlib.sha256(b"".join(bytes([len(part)]) + part.encode() for part in host.split(".")) + b"\0").digest()).decode()
+
+    def on_list(profile):
+        """Whether the profile's file has the site. Chromium writes it as the app quits, and in
+        between every ten minutes at most on a computer, so it's read once the app has gone."""
+        try:
+            with open(os.path.join(profile, "chromium", "Network", "TransportSecurity")) as f:
+                return listed in f.read()
+        except FileNotFoundError:
+            return False
+
+    def goes_https(app, name):
+        """Whether an http request for the site, from a page of another, came to it over https."""
+        # In a tab of its own: with Settings in front the bar has no field to type in.
+        tab = open_in(app, "", f"http://127.0.0.1:{pages.server_port}/https-list-{name}")
+        app.js(f"(fetch('http://{host}/{name}',{{mode:'no-cors',cache:'no-store'}}).then(()=>window.asked='ok',e=>window.asked=''+e),1)", tab=tab)
+        app.wait("!!window.asked", 30, tab=tab)
+        return "/" + name in asked
+
+    def clear(app, cache, nth):
+        click = "(b=>b&&(b.click(),1))"
+        press_settings(app)
+        in_settings(app, "document.visibilityState==='visible'")  # A press while it's behind another tab is lost.
+        in_settings(app, click + "(document.querySelector('[data-section=\"privacy\"]'))")
+        in_settings(app, click + "([...document.querySelectorAll('.row')].find(r=>r.textContent.includes('Clear browsing data'))?.querySelector('button'))")
+        box = "[...document.querySelectorAll('dialog[open] label.kind')].find(l=>l.textContent.includes('Cached images'))?.querySelector('input')"
+        if not cache:
+            in_settings(app, click + f"({box})")
+        ticked = in_settings(app, f"(b=>b&&[b.checked])({box})")[0]
+        in_settings(app, click + "([...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='Clear'))")
+        erased(app, "", nth)
+        return ticked
+
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"), extra=extra)
+    check("a site nobody has visited is asked over http", not goes_https(app, "never"), asked)
+    app.close()
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile, extra=extra)
+    visit(app, f"https://{host}/")
+    # Its tab goes elsewhere: opened again after a restart, the site would just say it again.
+    visit(app, f"http://127.0.0.1:{pages.server_port}/https-list-left")
+    check("a site that asks for https only gets it in the same run", goes_https(app, "same-run"), asked)
+    app.close()
+    check("and is on the profile's list once the app has quit", on_list(profile))
+    app = App(profile, extra=extra)
+    check("after a restart an http request for it still goes out as https", goes_https(app, "restarted"), asked)
+    check("clearing with Cached images and files not ticked", clear(app, False, 1) is False)
+    check("leaves it so", goes_https(app, "not-ticked"), asked)
+    check("clearing with it ticked", clear(app, True, 2) is True)
+    check("ends it: the site is asked over http", not goes_https(app, "ticked"), asked)
+    app.close()
+    check("and is off the profile's list", not on_list(profile))
+    app = App(profile, extra=extra)
+    check("and after a restart it is asked over http too", not goes_https(app, "cleared"), asked)
+    check("with the site itself visited only the once", asked.count("/") == 1, asked)
+    app.close()
+    server.shutdown()
+
+
 def quit_erasure_checks():
     """Clear cookies when the app quits, on the real engine (docs/settings.md): with it on and
     127.0.0.1 kept, a quit erases what localhost kept, in every workspace, before the app
@@ -6980,12 +7084,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "sitecaches": [site_caches_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "sitecaches": [site_caches_checks], "httpslist": [https_list_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, site_caches_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, site_caches_checks, https_list_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

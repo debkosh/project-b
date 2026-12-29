@@ -3882,3 +3882,15 @@ the item's partition list before and after the update.
 - **Why it was missed:** nothing looked wrong. Pages loaded, and a little faster.
 - **Guard:** `tools/drive_first_app.py sitecaches`, and on a phone
   `tools/check_site_caches_android.py`.
+
+## A site's https only was forgotten at a restart, 2026-12-29
+
+- **Seen:** in a test. A site that asks to be reached over https only was asked over http again
+  after a restart, 5 times of 5. Up to 0.3.22; on Linux, where the code was the same, up to 0.3.17.
+- **Cause:** Chromium keeps the list only in a file the app names, and we named none.
+- **Seam:** `ConfigureNetworkContextParams` names each of the network's files by hand, and one left
+  out is kept in memory alone, without a word.
+- **Fix:** the file has its name, Chrome's own (3d6d5680e).
+- **Why it was missed:** the app tries https first by itself, so a page typed or pressed went there
+  anyway, and only what a page loads showed it.
+- **Guard:** `tools/drive_first_app.py httpslist`, clearing too.
