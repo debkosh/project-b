@@ -557,6 +557,8 @@ void ContentBrowserClient::ConfigureNetworkContextParams(
       base::FilePath(FILE_PATH_LITERAL("Cookies"));
   file_paths->http_server_properties_file_name =
       base::FilePath(FILE_PATH_LITERAL("Network Persistent State"));
+  file_paths->transport_security_persister_file_name =
+      base::FilePath(FILE_PATH_LITERAL("TransportSecurity"));
   file_paths->http_cache_directory = path.Append(FILE_PATH_LITERAL("Cache"));
 }
 
