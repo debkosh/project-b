@@ -6403,7 +6403,13 @@ def passwords_on_the_phone():
             key(4)
         check("the back key leaves the scanner, with the join step as it was and nothing read",
               until(lambda: in_front() and find("settings", text="Use the passphrase instead") is not None, 20) is not None, in_front_now())
-        tap(middle(see("settings", text="Use the passphrase instead")))
+        # A tap just after the scanner closes can do nothing: again until the step changes.
+        for _ in range(3):
+            back = find("settings", text="Use the passphrase instead")
+            if back is not None:
+                tap(middle(back))
+            if until(lambda: find("settings", text="Enter your sync passphrase"), 8) is not None:
+                break
         see("settings", text="Enter your sync passphrase", timeout=30)
         # The field, once Android reads the Dialog: its tree is empty while the Dialog comes in.
         tap(middle(until(lambda: next((n for n in screen_parts().get("settings", ET.Element("none")).iter("node") if n.get("class") == FIELD), None), 20)))
