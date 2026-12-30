@@ -45,6 +45,7 @@ page by the driver. It is not read back from the window.
 """
 
 import base64
+import contextlib
 import datetime
 import errno
 import glob
@@ -899,11 +900,11 @@ def box_open(app, timeout=10):
     app.wait(BOX_FOCUSED, timeout)
 
 
-def holds(app, expr, timeout=10, page=False):
-    """Whether expr comes true in the shell, or the focused tab's page with page, within
-    timeout."""
+def holds(app, expr, timeout=10, page=False, tab=None):
+    """Whether expr comes true in the shell, the focused tab's page with page, or tab's page,
+    within timeout."""
     try:
-        return bool(app.wait(expr, timeout, page=page))
+        return bool(app.wait(expr, timeout, page=page, tab=tab))
     except TimeoutError:
         return False
 
@@ -1013,7 +1014,7 @@ def page_click(app, selector, press="click"):
     a press sent 249 to 746 ms before the first paint was lost (2026-12-24, in a VM, which
     paints later). A page that never paints stops the part, by name: give
     it words of its own, as an empty page paints nothing and a frame's paint isn't its page's.
-    press "rightclick" is the other button's."""
+    press "rightclick" is the other button's, and "cmdclick" holds the app's own modifier."""
     try:
         app.wait("performance.getEntriesByType('paint').length>0", 10, page=True)
     except TimeoutError as e:
@@ -5494,6 +5495,449 @@ def download_again_checks():
                 pass
 
 
+def document_checks():
+    """A downloaded PDF opens in a sealed tab (docs/documents.md). Its page is treated here as a
+    file that took it over: tools/documents/ways.json's code, each a way to send words out, runs in
+    it with a tap before each, and a server and four UDP ports count what arrives. The same code in
+    a web tab says the counting works. Then: a process for each document, nothing of the
+    person's scripts in it, no other app opened, the address box keeping the keyboard, and with
+    the engine's own network wall switched off, no file given at all."""
+    import check_basics  # It imports this file.
+    here = os.path.join(ROOT, "tools/documents")
+    with open(os.path.join(here, "ways.json")) as f:
+        kept = json.load(f)
+    files = {}
+    for name in ("tides.pdf", "form.pdf"):
+        with open(os.path.join(here, name), "rb") as f:
+            files["/" + name] = f.read()
+    got = set()
+
+    class Counter(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if pdf := files.get(self.path):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Disposition", "attachment; filename=" + self.path[1:])
+                self.send_header("Content-Length", str(len(pdf)))
+                self.end_headers()
+                self.wfile.write(pdf)
+                return
+            got.add(re.split(r"[/?]", self.path)[1])
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"x")
+
+        do_POST = do_OPTIONS = do_HEAD = do_GET
+
+        def log_message(self, *a):
+            pass
+
+    counter = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Counter)
+    threading.Thread(target=counter.serve_forever, daemon=True).start()
+    out = f"http://127.0.0.1:{counter.server_address[1]}/"
+    udp = {}
+
+    def heard(sock, name):
+        while True:
+            try:
+                sock.recvfrom(2048)
+            except OSError:
+                return
+            got.add(name)
+
+    socks = []
+    for name in ("webrtc", "webrtc-frame", "webrtc-lookup", "transport"):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        udp[name] = sock.getsockname()[1]
+        socks.append(sock)
+        threading.Thread(target=heard, args=(sock, name), daemon=True).start()
+
+    # Preconnect asks for nothing: a connection alone is what would arrive.
+    caller = socket.create_server(("127.0.0.1", 0))
+    udp["preconnect"] = caller.getsockname()[1]
+    socks.append(caller)
+
+    def called():
+        while True:
+            try:
+                caller.accept()[0].close()
+            except OSError:
+                return
+            got.add("preconnect")
+
+    threading.Thread(target=called, daemon=True).start()
+
+    def way(name, web=False):
+        """The code of a way, for the document's page or for a web tab's. A way no page's code has
+        at the top of a tab has its nearest there, in "controls"."""
+        said = web and kept["controls"].get(name) or kept["ways"][name]
+        code = f"const L={json.dumps(out)},U={udp.get(name, 9)},H={json.dumps('web' if web else 'document')};{kept['add']}{said}"
+        return f"(()=>{{try{{(0,eval)({json.dumps('{' + code + '}')})}}catch(e){{}};return 1}})()"
+
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    # Our own test lists, one rule of which hides an element on every site.
+    with open(os.path.join(profile, "prefs.json"), "w") as f:
+        json.dump(check_basics.TEST_LISTS, f)
+    os.makedirs(os.path.join(profile, "sparks"))
+    with open(os.path.join(profile, "sparks", "0000000a.user.js"), "w") as f:
+        f.write("// ==UserScript==\n// @name Probe\n// @match <all_urls>\n// ==/UserScript==\nwindow.sparkProbe = 1;\n")
+    with open(os.path.join(profile, "sparks", "sparks.json"), "w") as f:
+        json.dump([{"id": "0000000a", "on": True}], f)
+
+    def rows():
+        try:
+            with open(os.path.join(profile, "downloads.json")) as f:
+                return json.load(f)["downloads"]
+        except (OSError, ValueError, KeyError):
+            return []
+
+    def shell(app, **msg):
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+
+    def pids(app):
+        r = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout
+        rows = [l.split(None, 2) for l in r.splitlines()]
+        return {int(x[0]) for x in rows if len(x) > 2 and x[1] == str(app.pid) and "--type=renderer" in x[2]}
+
+    def renderers(app):
+        return len(pids(app))
+
+    def open_pdf(app, name="tides"):
+        shell(app, t="downloadAction", id=next(r["id"] for r in rows() if r["name"].startswith(name)), action="open")
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            t = tabs_of(app)
+            tab = next(x for x in t["tabs"] if x["id"] == t["active"])
+            if tab.get("document") and tab["id"] not in opened:
+                opened.append(tab["id"])
+                return tab
+            time.sleep(0.1)
+        raise TimeoutError(f"no document's tab came: {tabs_of(app)}")
+
+    opened, saved = [], []
+    drawn = "!!document.querySelector('.pdf-text') && document.querySelector('canvas')?.width > 0"
+
+    def manifest(url):
+        """Asks for a page's manifest as an installer would, which this browser never does itself."""
+        s = attach(profile, url)
+        cdp(s, 1, "Page.enable")
+        answer = cdp(s, 2, "Page.getAppManifest")
+        s.close()
+        return answer
+
+    app = App(profile, ["--remote-debugging-port=0"])
+    netlog = os.path.join(NETLOGS, f"{len(App.started) - 1:03d}-{PART}.json")
+    try:
+        visit(app, PAGES + "first")
+        check("a spark for every page runs in a web tab", holds(app, "window.sparkProbe === 1", page=True))
+        shell(app, t="navigate", text=out + "tides.pdf")
+        deadline = time.time() + 20
+        while time.time() < deadline and not [r for r in rows() if r["state"] == "done"]:
+            time.sleep(0.2)
+        saved = [r["path"] for r in rows()]
+        before = renderers(app)
+        tab = open_pdf(app)
+        doc = tab["id"]
+        check("Open on a downloaded PDF draws it in a tab here", holds(app, drawn, 20, tab=doc), app.js("document.body.innerText", tab=doc))
+        app.cmd("capture", os.path.join(OUT, "document.png"), timeout=10)
+        check("the tab has the file's name and address", tab["title"] == os.path.basename(saved[0]) and tab["url"].startswith("file://"), tab)
+        check("its page has no origin", app.js("self.origin", tab=doc) == "null")
+        check("and no way to the storage of any", app.js("(()=>{try{localStorage;return 'open'}catch(e){return e.name}})()", tab=doc) == "SecurityError")
+        check("the spark for every page doesn't run in it", app.js("typeof window.sparkProbe", tab=doc) == "undefined")
+        open_pdf(app)
+        check("the same file again has another page", holds(app, drawn, 20, tab=opened[1]))
+        now = renderers(app)
+        check("and each of the two a process of its own", now - before >= 2, f"{before} renderers before, {now} after")
+
+        # In a split beside a web tab, and in a group with it, as any tab.
+        shell(app, t="activateTab", id=1)
+        shell(app, t="splitTab", id=doc, **{"with": 1}, side="right")
+        deadline = time.time() + 10
+        while time.time() < deadline and {v["tab"] for v in json.loads(app.cmd("visible")) if v["shown"]} != {1, doc}:
+            time.sleep(0.05)
+        views = {v["tab"]: v["frame"] for v in json.loads(app.cmd("visible")) if v["shown"]}
+        check("a document shows in a split beside a web tab", set(views) == {1, doc} and abs(views[1][2] - views[doc][2]) <= 2 and views[doc][0] > views[1][0], views)
+        check("drawn, and as wide as its half", holds(app, f"{drawn} && Math.abs(innerWidth-{views.get(doc, [0, 0, 0])[2]})<=2", tab=doc), app.js("innerWidth", tab=doc))
+        app.cmd("capture", os.path.join(OUT, "document-split.png"), timeout=10)
+        shell(app, t="unsplitTab", id=doc)
+        shell(app, t="createGroup", ids=[1, doc])
+        group = lambda i: next(x for x in tabs_of(app)["tabs"] if x["id"] == i).get("group")
+        deadline = time.time() + 5
+        while time.time() < deadline and not (group(1) and group(1) == group(doc)):
+            time.sleep(0.05)
+        check("and is in a group with it", bool(group(1)) and group(1) == group(doc), tabs_of(app))
+        for i in (1, doc):
+            shell(app, t="removeFromGroup", id=i)
+
+        # The find bar looks through every page of the file, those not drawn too.
+        shell(app, t="activateTab", id=doc)
+        shell(app, t="run", text="find.open")
+        shell(app, t="findText", tab=doc, text="rocks")
+        check("Find marks a match in the document", holds(app, "!!document.querySelector('.pdf-marks i.now')", 10, tab=doc))
+        shell(app, t="findClose", tab=doc)
+        check("and closing it takes the marks away", holds(app, "!document.querySelector('.pdf-marks i')", 5, tab=doc))
+
+        # A link pressed asks first, with the address; one more press meanwhile does nothing.
+        shell(app, t="activateTab", id=doc)
+        words = "[...document.querySelectorAll('[role=alertdialog]')].filter(d=>d.getClientRects().length).map(d=>d.innerText).join('|')"
+        button = lambda name: app.js(f"([...document.querySelectorAll('[role=alertdialog] button')].find(b=>b.textContent.trim()==={json.dumps(name)})?.click(),1)")
+        page_click(app, "[role=link][title='https://example.com/tides']")
+        asks = holds(app, f"{words}.includes('https://example.com/tides')", 5)
+        check("a link pressed in the document asks, with its whole address", asks and "Open this link?" in app.js(words), app.js(words))
+        app.cmd("capture", os.path.join(OUT, "document-link.png"), timeout=10)
+        button("Cancel")
+        check("Cancel opens nothing", holds(app, f"!{words}", 5) and len(tabs_of(app)["tabs"]) == 3, tabs_of(app))
+        app.js(f"(documentHost.postMessage(JSON.stringify({{t:'link',address:{json.dumps(out + 'pressed')}}})),1)", tab=doc)
+        time.sleep(1)
+        check("a link the page sends with no press asks nothing", not app.js(words), app.js(words))
+        app.js(f"(documentHost.postMessage(JSON.stringify({{t:'link',address:{json.dumps(out + 'pressed')}}})),1)", tab=doc, tapped=True)
+        time.sleep(1)
+        check("nor does one with a script's activation, as only a real press counts", not app.js(words), app.js(words))
+
+        def press_link(address):
+            """A real press on a button of the page's that sends the link as it is pressed."""
+            app.js("(()=>{const b=document.body.appendChild(document.createElement('button'));b.id='go';b.style='position:fixed;inset:0;z-index:99999';"
+                   "b.onclick=()=>{b.remove();documentHost.postMessage(JSON.stringify({t:'link',address:%s}))};return 1})()" % json.dumps(address), tab=doc)
+            time.sleep(0.5)
+            page_click(app, "#go")
+
+        press_link(out + "long?" + "a" * 1000)
+        holds(app, f"{words}.includes('more characters')", 5)
+        time.sleep(0.5)
+        app.cmd("capture", os.path.join(OUT, "document-link-long.png"), timeout=10)
+        seen = app.js("[...document.querySelectorAll('[role=alertdialog] b,[role=alertdialog] button')].map(e=>e.getBoundingClientRect())"
+                      ".filter(r=>r.width&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth).length")
+        check("with a very long address the site and both buttons are in view", seen == 3, (seen, app.js(words)[:200]))
+        button("Cancel")
+        holds(app, f"!{words}", 5)
+        press_link(out + "pressed")
+        check("a link it sends as it is pressed asks", holds(app, f"{words}.includes({json.dumps(out + 'pressed')})", 5), app.js(words))
+        check("nothing is asked of its site before the answer", "pressed" not in got, sorted(got))
+        button("Open")
+        deadline = time.time() + 10
+        while time.time() < deadline and "pressed" not in got:
+            time.sleep(0.05)
+        order = [x["id"] for x in tabs_of(app)["tabs"]]
+        beside = next((x for x in tabs_of(app)["tabs"] if x["url"] == out + "pressed"), None)
+        check("Open loads it in a web tab beside the document", "pressed" in got and beside is not None and not beside.get("document") and order.index(beside["id"]) == order.index(doc) + 1, tabs_of(app))
+        if beside is not None:
+            shell(app, t="closeTab", id=beside["id"])
+
+        # The person goes elsewhere from its tab: the address opens beside, and the file stays.
+        shell(app, t="activateTab", id=doc)
+        shell(app, t="navigate", text=out + "typed")
+        deadline = time.time() + 10
+        while time.time() < deadline and "typed" not in got:
+            time.sleep(0.05)
+        now = tabs_of(app)["tabs"]
+        typed = next((x for x in now if x["url"] == out + "typed"), None)
+        check("an address typed in its tab opens in a web tab beside, and the file stays", typed is not None and typed["id"] != doc and holds(app, drawn, 5, tab=doc), now)
+        if typed is not None:
+            shell(app, t="closeTab", id=typed["id"])
+
+        # The keyboard: the shell has it, and the page asks for it with no press.
+        shell(app, t="activateTab", id=doc)
+        app.cmd("key", "cmd+l" if MAC else "ctrl+l")
+        had = holds(app, "document.hasFocus()")
+        app.js("(()=>{const i=document.body.appendChild(document.createElement('input'));window.focus();i.focus();return 1})()", tab=doc)
+        time.sleep(1)
+        check("its page can't take the keyboard from the shell", had and app.js("document.hasFocus()") and not app.js("document.hasFocus()", tab=doc))
+
+        # Every way out, each after a real tap's worth of activation.
+        app.js("(window.stays=1)", tab=doc)
+        app.js("(location.href=URL.createObjectURL(new Blob(['<h1>mine'],{type:'text/html'})),1)", tab=doc, tapped=True)
+        got.clear()
+        for name in kept["ways"]:
+            app.js(way(name), tab=doc, tapped=True)
+        asked = manifest("project-b-document:viewer")
+        time.sleep(6)
+        check(f"none of the {len(kept['ways'])} ways out of its page gets anywhere", not got, sorted(got))
+        # Each that would take the page elsewhere again, with time for what comes of it: at once
+        # after one another, each is dropped for the next and nothing of it is seen.
+        def stays():
+            t = next(x for x in tabs_of(app)["tabs"] if x["id"] == doc)
+            return app.js("window.stays", tab=doc) == 1 and not t["canGoBack"] and not app.js("!!document.querySelector('.ui-notice')")
+
+        left = []
+        away = {n: way(n) for n in kept["ways"] if n.startswith("go-") or n == "blob-go"}
+        away["empty"] = "(location.href='about:blank',1)"
+        away["app"] = "(location.href='tel:5550100',1)"
+        for name, code in away.items():
+            app.js(code, tab=doc, tapped=True)
+            time.sleep(0.7)
+            if not stays():
+                left.append(name)
+        check(f"and the page is still the one it was after each of the {len(away)} that would leave it", not left and not got, (left, sorted(got), tabs_of(app)))
+        check("no tab came of it", len(tabs_of(app)["tabs"]) == 3, tabs_of(app))
+        app.js("(()=>{const a=document.body.appendChild(document.createElement('a'));a.href='tel:5550100';a.click();return 1})()", tab=doc, tapped=True)
+        app.js("(location.href='tel:5550100',1)", tab=doc, tapped=True)
+        time.sleep(1)
+        # A person's own press with the modifier held asks for a new tab, which no script can.
+        cover = "(()=>{const a=document.body.appendChild(document.createElement('a'));a.id='cover';a.href=%s;a.textContent='x';a.style='position:fixed;inset:0;z-index:99999;background:#fff';return 1})()"
+        shell(app, t="activateTab", id=doc)
+        app.js(cover % json.dumps(out + "held"), tab=doc)
+        time.sleep(0.5)
+        landed = page_click(app, "#cover", "cmdclick")
+        page_click(app, "#cover")
+        time.sleep(2)
+        check("a link pressed with the modifier held opens no tab and sends nothing",
+              landed == "page" and "held" not in got and len(tabs_of(app)["tabs"]) == 3, (landed, sorted(got), tabs_of(app)))
+        check("nor does the page leave for it", stays(), tabs_of(app))
+        check("nor does it open another app, or ask to", not app.js("!!document.querySelector('[role=dialog],[role=alertdialog]')"), app.js("document.body.innerText"))
+
+        # The control: the same code in a web tab, a fresh page for each.
+        got.clear()
+        for name in kept["ways"]:
+            shell(app, t="activateTab", id=1)
+            visit(app, out + "control")
+            app.js(way(name, web=True), page=True, tapped=True)
+            if name == "manifest":
+                manifest(out + "control")
+            deadline = time.time() + (1.5 if name in ("dns", "preconnect", "lookup") else 5)
+            while time.time() < deadline and name not in got:
+                time.sleep(0.05)
+        shell(app, t="activateTab", id=1)
+        visit(app, out + "control")
+        app.js(cover % json.dumps(out + "held"), page=True)
+        time.sleep(0.5)
+        page_click(app, "#cover", "cmdclick")
+        deadline = time.time() + 5
+        while time.time() < deadline and "held" not in got:
+            time.sleep(0.05)
+        check("and the press with the modifier held opens one from a web tab", "held" in got and out + "held" in [x["url"] for x in tabs_of(app)["tabs"]], tabs_of(app))
+        seen = set(kept["ways"]) & got
+
+        # Our own blocker: its test list hides this on every site.
+        check_basics.lists_arrived(app)
+        listed = "(()=>{const e=document.body.appendChild(document.createElement('p'));e.className='pb-test-generic';e.id='listed';e.textContent='listed';return 1})()"
+        shown = "document.getElementById('listed').getClientRects().length > 0"
+        shell(app, t="activateTab", id=1)
+        visit(app, out + "control")
+        app.js(listed, page=True)
+        check("our blocker hides what its list names in a web tab", holds(app, f"!({shown})", page=True))
+        other = open_pdf(app)["id"]
+        holds(app, drawn, 20, tab=other)
+        app.js(listed, tab=other)
+        time.sleep(2)
+        check("and touches nothing in a document's page", app.js(shown, tab=other) and app.js("document.adoptedStyleSheets.length", tab=other) == 0)
+        shell(app, t="closeTab", id=other)
+
+        # A form: what is filled in and isn't saved is asked about, and a saved copy holds it.
+        shell(app, t="activateTab", id=1)
+        shell(app, t="navigate", text=out + "form.pdf")
+        deadline = time.time() + 20
+        while time.time() < deadline and not [r for r in rows() if r["state"] == "done" and r["name"].startswith("form")]:
+            time.sleep(0.2)
+        form = open_pdf(app, "form")["id"]
+        boat = "document.querySelector('.pdf-fields [aria-label=boat]')"
+        holds(app, f"!!{boat}", 20, tab=form)
+        app.js(f"(()=>{{const e={boat};e.focus();e.value='Kittiwake';for(const n of ['input','change'])e.dispatchEvent(new Event(n,{{bubbles:true}}));return 1}})()", tab=form)
+        time.sleep(0.5)
+        shell(app, t="closeTab", id=form)
+        asks = holds(app, f"{words}.includes('Close this file?')", 5)
+        time.sleep(0.5)  # Painted, for the picture.
+        app.cmd("capture", os.path.join(OUT, "document-close.png"), timeout=10)
+        check("closing a form with something unsaved in it asks", asks, app.js(words))
+        button("Stay")
+        check("and Stay keeps it", holds(app, f"!{words}", 5) and app.js(f"{boat}.value", tab=form) == "Kittiwake", tabs_of(app))
+        # A save that fails says so, and the form stays unsaved.
+        folder = os.path.dirname(next(r["path"] for r in rows() if r["name"].startswith("form")))
+        os.chmod(folder, 0o555)
+        try:
+            page_click(app, "button[aria-label='Save a copy']")
+            says = holds(app, f"{words}.includes(\"Couldn't save a copy\")", 10)
+        finally:
+            os.chmod(folder, 0o755)
+        time.sleep(0.5)
+        app.cmd("capture", os.path.join(OUT, "document-save-failed.png"), timeout=10)
+        check("a copy that can't be saved says so", says, app.js(words))
+        button("OK")
+        holds(app, f"!{words}", 5)
+        page_click(app, "button[aria-label='Save a copy']")
+        deadline = time.time() + 15
+        while time.time() < deadline and not [r for r in rows() if r["name"] == "form - filled in.pdf" and r["state"] == "done"]:
+            time.sleep(0.2)
+        copied = [r for r in rows() if r["name"] == "form - filled in.pdf"]
+        check("Save a copy keeps it in Downloads under a name of its own", len(copied) == 1, rows())
+        shell(app, t="closeTab", id=form)
+        deadline = time.time() + 5
+        while time.time() < deadline and form in [x["id"] for x in tabs_of(app)["tabs"]]:
+            time.sleep(0.05)
+        check("saved, it closes with no question", form not in [x["id"] for x in tabs_of(app)["tabs"]] and not app.js(words), app.js(words))
+        if copied:
+            shell(app, t="downloadAction", id=copied[0]["id"], action="open")
+            again = None
+            deadline = time.time() + 10
+            while time.time() < deadline and again is None:
+                again = next((x["id"] for x in tabs_of(app)["tabs"] if x["title"] == "form - filled in.pdf"), None)
+                time.sleep(0.1)
+            check("and the copy has what was filled in", again is not None and holds(app, f"{boat}?.value === 'Kittiwake'", 20, tab=again), tabs_of(app))
+            if again is not None:
+                shell(app, t="closeTab", id=again)
+
+        # A file that keeps its page busy for ever, and one whose process ends.
+        last = opened[1]
+        shell(app, t="activateTab", id=last)
+        app.js("(setTimeout(()=>{for(;;);},0),1)", tab=last)
+        time.sleep(1)
+        shell(app, t="closeTab", id=last)
+        deadline = time.time() + 5
+        while time.time() < deadline and last in [x["id"] for x in tabs_of(app)["tabs"]]:
+            time.sleep(0.05)
+        check("a page busy for ever leaves the app answering, and its tab closes", last not in [x["id"] for x in tabs_of(app)["tabs"]])
+        held = pids(app)
+        fresh = open_pdf(app)
+        mine = pids(app) - held
+        check("a third is drawn", holds(app, drawn, 20, tab=fresh["id"]))
+        for pid in mine:
+            # One of them may be a spare process, which goes by itself.
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+        now = lambda: next(x for x in tabs_of(app)["tabs"] if x["id"] == fresh["id"])
+        deadline = time.time() + 10
+        while time.time() < deadline and not now()["crashed"]:
+            time.sleep(0.05)
+        check("its process ended, the tab says so", bool(mine) and now()["crashed"], now())
+        shell(app, t="reload")
+        check("and Reload draws the file again, under its own address", holds(app, drawn, 20, tab=fresh["id"]) and not now()["crashed"] and now()["url"] == tab["url"], now())
+    finally:
+        app.close()
+
+    # The names looked up, which no server of ours would hear: the engine's own net log says. Not a
+    # call's, which Chromium looks up unlogged: webrtc-lookup names localhost, so a packet comes.
+    log = net_hosts.load(netlog)
+    kinds = {v: k for k, v in log["constants"]["logEventTypes"].items()}
+    names = {json.dumps(e["params"]["host"]) for e in log["events"]
+             if kinds.get(e["type"], "").startswith("HOST_RESOLVER_MANAGER") and "host" in (e.get("params") or {})}
+    looked = lambda who: {n for n, h in (("dns", "dns"), ("lookup", "lookup")) if any(f"{who}.{h}-way.example" in x for x in names)}
+    check("no name is looked up for a document's page", not looked("document"), looked("document"))
+    seen |= looked("web")
+    # Two no page can use here: the engine has no part that would look a name up or connect ahead.
+    check("the same code in a web tab gets out every way but two, so the counting works", set(kept["ways"]) - seen <= {"dns", "preconnect"}, sorted(set(kept["ways"]) - seen))
+    print(f"document_checks: {len(seen)} of {len(kept['ways'])} ways arrive from a web tab; not there: {sorted(set(kept['ways']) - seen)}; the document's manifest: {asked}", flush=True)
+
+    # The wall switched off in the engine: the page is there, and the file isn't given to it.
+    app = App(profile, ["--disable-features=ConnectionAllowlists"])
+    try:
+        opened.clear()
+        tab = open_pdf(app)
+        refused = holds(app, "/can't be shown/.test(document.body.innerText)", 15, tab=tab["id"])
+        time.sleep(1)
+        check("with the engine's network wall off, the file isn't given to its page", refused and not app.js(drawn, tab=tab["id"]), app.js("document.body.innerText", tab=tab["id"]))
+    finally:
+        app.close()
+        counter.shutdown()
+        for sock in socks:
+            sock.close()
+        for p in saved:
+            if os.path.exists(p):
+                os.remove(p)
+
+
 def video_download_checks():
     """The built-in Video downloader's Download saves another site's video from the page, as
     a download, where a site serves its files only to its own pages: a video host's file,
@@ -7125,12 +7569,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "sitecaches": [site_caches_checks], "httpslist": [https_list_checks], "mark": [download_mark_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks, site_clear_checks], "sitecaches": [site_caches_checks], "httpslist": [https_list_checks], "mark": [download_mark_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks], "inspect": [inspect_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "documents": [document_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, site_caches_checks, https_list_checks, download_mark_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, site_clear_checks, site_caches_checks, https_list_checks, download_mark_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, document_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_closing_checks, inspect_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

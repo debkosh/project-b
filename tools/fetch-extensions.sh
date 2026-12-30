@@ -14,6 +14,7 @@ glnpjglilkicbckjpbgcfkogebgllemb Okta Browser Plugin
 aeblfdkhhhdcdjpifhhbdiojplfjncoa 1Password
 kbfnbcaeplbcioakkpcpgfkobkghlhen Grammarly
 eljapbgkmlngdpckoiiibecpemleclhh Fonts Ninja
+eimadpbcbfnmbkopoojfekhnkhdbieeh Dark Reader
 "
 
 mkdir -p "$OUT/crx" "$OUT/icon"

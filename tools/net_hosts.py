@@ -62,9 +62,13 @@ ALLOWED_REQUESTS = {
 # What one part may reach besides, by the part's name in the log's file name
 # (drive_first_app writes NNN-<part>.json): sites it loads on purpose.
 PART_ALLOWED = {
+    "document_checks": [("web.lookup-way.example", "a made-up name the part's web tab looks up, to show the counting works")],
     "secure_dns_checks": [("google.com", "the part loads it and checks the test's DoH server was asked")],
     "push_checks": [("android.clients.google.com", "registers this copy with Google's push service, and makes and ends a site's subscription"),
                     ("mtalk.google.com", "the connection the pushes of subscribed sites come on")],
+    # Dark Reader opens its own page once it is installed.
+    "document_beside_checks": [(host, "Dark Reader's help page, which it opens as it is installed") for host in
+                               ("darkreader.org", "events.darkreader.app", "geo.darkreader.app", "buy.paddle.com", "cdn.paddle.com")],
     "web_store_checks": [("lh3.googleusercontent.com", "the item's icon, which the browser fetches for the install prompt")],
 }
 # drive_extensions' test ad (its AD_URL), which a part's test page asks for to see the blocker

@@ -182,14 +182,10 @@ agents = []
 results = []
 
 
-def a_pdf():
-    """A PDF of one empty page: a viewer given a file that is none closes itself again."""
-    out, at = b"%PDF-1.4\n", []
-    for n, body in enumerate((b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>"), 1):
-        at.append(len(out))
-        out += b"%d 0 obj%sendobj\n" % (n, body)
-    table = b"".join(b"%010d 00000 n \n" % x for x in at)
-    return out + b"xref\n0 4\n0000000000 65535 f \n" + table + b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+def tides_pdf():
+    """The documents' made-up guide to the tides, whose words the viewer shows."""
+    with open(ROOT + "/tools/documents/tides.pdf", "rb") as f:
+        return f.read()
 
 
 class Server(http.server.BaseHTTPRequestHandler):
@@ -254,7 +250,7 @@ class Server(http.server.BaseHTTPRequestHandler):
                 return
             path = ("/pic/" if path.endswith(".png") else "/dl/") + path[5:]
         if path.startswith("/dl/"):
-            data = a_pdf() if path.endswith(".pdf") else b"Project B download check\n"
+            data = tides_pdf() if path.endswith(".pdf") else b"Project B download check\n"
             self.send_response(200)
             # Its own name's type, as a server's is: the phone's shared Downloads takes a file
             # under a name that fits its type.
@@ -3094,7 +3090,7 @@ def stream_expired():
 def downloads():
     """A file the page downloads goes to the phone's Downloads, with a notification that
     says so and opens it at a tap; the menu's Downloads opens the Downloads page, which lists
-    it, Open opens a zip or a PDF in another app, and Show in Downloads opens the phone's Downloads app;
+    it, Open opens a zip in another app, and Show in Downloads opens the phone's Downloads app;
     a restart doesn't download it again; and Open shows a text file in a tab of the app's own,
     as the engine shows it itself."""
     # Its files are named by the time, and it leaves none behind: name (1) and the text file
@@ -3102,8 +3098,6 @@ def downloads():
     name = "pb-check-%d.zip" % int(time.time())
     again = name.replace(".zip", " (1).zip")
     text = "pb-text-%d.txt" % int(time.time())
-    pdf = "pb-pdf-%d.pdf" % int(time.time())
-    more = []
     try:
         adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
         launch()
@@ -3185,28 +3179,6 @@ def downloads():
               [f for f in files() if f.startswith(name[:-len(".zip")])])
         check("and leaves the same name's later copy", again in files() and find("page", label="Actions for " + again) is not None,
               [f for f in files() if f.startswith(name[:-len(".zip")])])
-        # A PDF, which the engine can't show: Open hands it to another app, or Android says that
-        # none can open it, and nothing downloads it again.
-        press("Close Downloads")
-        go(BASE + "/dl/" + pdf)
-        until(lambda: pdf in files(), 20)
-        menu("Downloads")
-        there = files()
-        tap(middle(see("page", text=lambda t: (t or "").startswith(pdf))))
-        opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10)
-        # Once it has drawn, and still there: Back is for it, not for the app under it.
-        time.sleep(2)
-        shot("28-downloads-open-pdf")
-        front = in_front_now()
-        there_still = opened is not None and "BrowserActivity" not in front
-        check("Open hands a PDF to another app", there_still, front)
-        if there_still:
-            key(4)
-        until(lambda: "BrowserActivity" in in_front_now(), 10)
-        time.sleep(3)
-        # A copy had a name of its own, its number in the phone's store: 2726.pdf.
-        more = [f for f in files() if f not in there]
-        check("and doesn't download it again", pdf in there and not more, more)
         # A text file the engine shows itself: Open, a tap on its row, shows it in a tab here.
         press("Close Downloads")
         go(BASE + "/dl/" + text)
@@ -3218,7 +3190,86 @@ def downloads():
         check("Open shows a text file in a tab of the app's own", shown is not None and "BrowserActivity" in in_front_now(),
               (in_front_now(), sorted(screen_parts()), [t for t in (n.get("text") for n in (page.iter("node") if page is not None else ())) if t][:8]))
     finally:
-        for left in (name, again, text, pdf, *more):
+        for left in (name, again, text):
+            delete_shared(left)
+
+
+def open_pdf(name):
+    """Downloads the made-up guide as name and opens it from the Downloads page, as Open does.
+    Gives when its row was tapped."""
+    go(BASE + "/dl/" + name)
+    check("the PDF reaches the phone's Downloads", until(lambda: name in adb("shell", "ls", "/sdcard/Download/"), 20) is not None)
+    menu("Downloads")
+    row = see("page", text=lambda t: (t or "").startswith(name))
+    since = time.time()
+    tap(middle(row))
+    return since
+
+
+def documents():
+    """A downloaded PDF opens in a tab here (docs/documents.md), from its shared copy, in both Mobile
+    shells: its words show, no other app opens, nothing downloads it again, and back at a web
+    tab the page works as before. One deleted since goes to the OS, as any file that can't be read."""
+    files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+    saved = []
+    try:
+        for shell in ("mwshell", "mkshell"):
+            use_shell(shell)
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            name = "pb-tides-%s-%d.pdf" % (shell, int(time.time()))
+            saved.append(name)
+            since = open_pdf(name)
+            drawn = until(lambda: find("page", text=lambda t: "Tides, Explained" in (t or "")), 20)
+            took = time.time() - since
+            check(shell + ": Open shows a PDF's words in a tab here", drawn is not None, (in_front_now(), shown_words("page")[:300]))
+            print("note  %s: a PDF of %d KB drawn %.1f s after the tap, on an emulator" % (shell, len(tides_pdf()) // 1024, took), flush=True)
+            shot("29-document-" + shell)
+            check(shell + ": and no other app opens", "BrowserActivity" in in_front_now(), in_front_now())
+            check(shell + ": the bar says the file's name", first(lambda: find("shell", text=lambda t: name in (t or "")), lambda: find("shell", label=lambda t: name in (t or ""))) is not None, shown_words("shell")[:300])
+            time.sleep(2)
+            mine = [f for f in files() if f.startswith(name[:-len(".pdf")])]
+            check(shell + ": nor is it downloaded again", mine == [name], mine)
+            go(BASE + "/b")
+            check(shell + ": an address typed in its tab opens in a web tab", asked("/b", 10) and until(lambda: find("page", text=lambda t: "Tides, Explained" in (t or "")) is None or None, 10) is not None, shown_words("shell")[:300])
+            key(4)
+            if until(lambda: find("page", text=lambda t: "Tides, Explained" in (t or "")), 10) is None:
+                menu("Downloads")
+                tap(middle(see("page", text=lambda t: (t or "").startswith(name))))
+                until(lambda: find("page", text=lambda t: "Tides, Explained" in (t or "")), 20)
+            # Save a copy puts a second file in the phone's Downloads, the first left as it is.
+            copy = name[:-len(".pdf")] + " (1).pdf"
+            saved.append(copy)
+            press("Menu")
+            prints = see("shell", label="Print…")
+            check(shell + ": its menu can print it", prints.get("enabled") == "true", prints.attrib)
+            key(4)
+            until(lambda: find("shell", label="Print…") is None or None, 5)
+            menu("Save a copy")
+            check(shell + ": Save a copy puts a copy in the phone's Downloads", until(lambda: copy in files() or None, 15) is not None,
+                  [f for f in files() if f.startswith(name[:-len(".pdf")])])
+            sizes = lambda: [adb("shell", "stat -c %%s '/sdcard/Download/%s'" % f).strip() for f in (name, copy)]
+            check(shell + ": and it holds the whole file", until(lambda: sizes() == [str(len(tides_pdf()))] * 2 or None, 10) is not None, sizes())
+            # A link in it asks first, with the whole address; back answers no.
+            address = "https://example.com/tides"
+            link = lambda: first(lambda: find("page", label=address), lambda: find("page", text=address), lambda: find("page", tooltip=address))
+            asks = lambda: address in shown_words("shell") and "Open this link?" in shown_words("shell")
+            if drawn is None or until(link, 10) is None:
+                check(shell + ": its link can be pressed", False, shown_words("page")[:300])
+                continue
+            tap(middle(link()))
+            check(shell + ": a link in it asks, with its address", until(lambda: asks() or None, 10) is not None, shown_words("shell")[:300])
+            shot("29c-document-link-" + shell)
+            key(4)
+            check(shell + ": back opens nothing", until(lambda: not asks() or None, 5) is not None and find("page", text=lambda t: "Tides, Explained" in (t or "")) is not None, shown_words("shell")[:300])
+            tap(middle(link()))
+            until(lambda: asks() or None, 10)
+            answer(see_named("shell", "Open"))
+            check(shell + ": Open shows it in a tab here", until(lambda: "example.com" in shown_words("shell") and find("page", text=lambda t: "Tides, Explained" in (t or "")) is None or None, 20) is not None, shown_words("shell")[:300])
+    finally:
+        use_shell("")
+        for left in saved:
             delete_shared(left)
 
 
@@ -10760,7 +10811,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, documents, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, typed_actions, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     names = [p.__name__ for p in every + named_only]

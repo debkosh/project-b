@@ -48,6 +48,7 @@ TEST_ID = "oepjjojhhaclfhmopocgmdfbeiffpheh"
 TEST_NAME = "Project B test extension"
 UBOL_ID = "ddkjiahejlhfcafbddmgiahcphecmpfh"
 UBOL_NAME = "uBlock Origin Lite"
+DARK_ID = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
 FN_ID = "eljapbgkmlngdpckoiiibecpemleclhh"
 # An address every ad blocker's default lists block outright.
 AD_URL = "https://ad.doubleclick.net/ddm/ad/pb"
@@ -1329,6 +1330,161 @@ chrome.runtime.onMessage.addListener((m, s, answer) => { (async () => ({
     app.close()
 
 
+def document_beside_checks():
+    """A PDF's sealed tab (docs/documents.md) with extensions on: one with access to every site
+    doesn't find the tab, and by its number, which it can guess, can't read, script, message or
+    picture it, and hears no event of it; the same calls work on a web tab. Its button pressed over a document
+    leaves the app running. With uBlock Origin Lite and Dark Reader on, both at work in a web
+    tab, the document's page is as it is without them."""
+    if not glob.glob(os.path.join(STORE_DIR, "crx", DARK_ID + "_*.crx")):
+        raise RuntimeError("no Dark Reader in the mock store: run tools/fetch-extensions.sh")
+    with open(os.path.join(ROOT, "tools/documents/tides.pdf"), "rb") as f:
+        pdf = f.read()
+
+    class File(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", "attachment; filename=tides.pdf")
+            self.send_header("Content-Length", str(len(pdf)))
+            self.end_headers()
+            self.wfile.write(pdf)
+
+        def log_message(self, *args):
+            pass
+
+    files = http.server.ThreadingHTTPServer(("127.0.0.1", 0), File)
+    threading.Thread(target=files.serve_forever, daemon=True).start()
+    folder = tempfile.mkdtemp(prefix="pb-looker-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Looker", "version": "1.0", "action": {}, "background": {"service_worker": "background.js"},
+                   "permissions": ["activeTab", "scripting", "tabs", "webNavigation", "webRequest"], "host_permissions": ["<all_urls>"],
+                   "content_scripts": [{"matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_start"}]}, f)
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("""document.documentElement.dataset.pbLooker = 'here';
+addEventListener('message', (e) => { if (e.data.look) chrome.runtime.sendMessage(e.data.look).then((r) => (document.documentElement.dataset.pbLooked = JSON.stringify(r))); });
+chrome.runtime.onMessage.addListener((m, s, answer) => answer('heard'));
+""")
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("""const events = [];
+const keep = (name) => (...a) => { events.push(name + ' ' + JSON.stringify(a)); };
+for (const e of ['onCreated', 'onUpdated', 'onActivated', 'onRemoved']) chrome.tabs[e].addListener(keep('tabs.' + e));
+for (const e of ['onBeforeNavigate', 'onCommitted', 'onCompleted', 'onErrorOccurred']) chrome.webNavigation[e].addListener(keep('webNavigation.' + e));
+chrome.webRequest.onBeforeRequest.addListener(keep('webRequest'), { urls: ['<all_urls>'] });
+chrome.action.onClicked.addListener(keep('pressed'));
+const did = (f) => f().then((r) => 'got ' + JSON.stringify(r), (e) => 'refused ' + e.message);
+chrome.runtime.onMessage.addListener((id, s, answer) => { (async () => ({
+  events, list: JSON.stringify(await chrome.tabs.query({})),
+  get: await did(() => chrome.tabs.get(id)),
+  script: await did(async () => (await chrome.scripting.executeScript({ target: { tabId: id }, func: () => document.documentElement.outerHTML.length }))[0].result),
+  css: await did(() => chrome.scripting.insertCSS({ target: { tabId: id }, css: 'canvas{display:none}' })),
+  message: await did(() => chrome.tabs.sendMessage(id, 'x')),
+  frames: await did(() => chrome.webNavigation.getAllFrames({ tabId: id })),
+  frame: await did(() => chrome.webNavigation.getFrame({ tabId: id, frameId: 0 })),
+  picture: await did(async () => (await chrome.tabs.captureVisibleTab()).slice(0, 10)),
+  viewer: await did(async () => (await fetch('project-b-document:viewer')).status),
+}))().then(answer, (e) => answer({ failed: e.message })); return true; });
+""")
+    profile = new_profile()
+    app = App(profile, MOCK_STORE)
+    saved = []
+
+    def shell(**msg):
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+
+    def rows():
+        try:
+            with open(os.path.join(profile, "downloads.json")) as f:
+                return [r for r in json.load(f)["downloads"] if r["name"].startswith("tides")]
+        except (OSError, ValueError, KeyError):
+            return []
+
+    def documents():
+        return [t["id"] for t in drive_first_app.tabs_of(app)["tabs"] if t.get("document")]
+
+    def until(what, timeout=20):
+        end = time.time() + timeout
+        while time.time() < end:
+            if got := what():
+                return got
+            time.sleep(0.1)
+        return what()
+
+    def opened():
+        """The PDF in a new tab, drawn, and what its page holds beside the file."""
+        had = documents()
+        shell(t="downloadAction", id=rows()[0]["id"], action="open")
+        tab = (until(lambda: [d for d in documents() if d not in had]) or [0])[0]
+        drawn = bool(tab) and drive_first_app.holds(app, "!!document.querySelector('.pdf-text') && document.querySelector('canvas')?.width > 0", 20, tab=tab)
+        time.sleep(1)
+        holds = app.js("""({html:document.documentElement.getAttributeNames(),sheets:document.adoptedStyleSheets.length,head:[...document.head.children].map(e=>e.tagName+'.'+e.className),
+back:getComputedStyle(document.body).backgroundColor,canvas:getComputedStyle(document.querySelector('canvas')).filter+getComputedStyle(document.querySelector('canvas')).display})""", tab=tab) if drawn else None
+        return tab, drawn, holds
+
+    def look(tab):
+        """What Looker finds of a tab, asked from the web tab's page."""
+        app.js(f"(delete document.documentElement.dataset.pbLooked,postMessage({{look:{tab}}},'*'),1)", tab=1)
+        app.wait("!!document.documentElement.dataset.pbLooked", 20, tab=1)
+        return json.loads(app.js("document.documentElement.dataset.pbLooked", tab=1))
+
+    try:
+        visit(app, PAGE + "plain")
+        shell(t="navigate", text=f"http://127.0.0.1:{files.server_port}/tides.pdf")
+        until(lambda: rows() and rows()[0]["state"] == "done")
+        saved = [r["path"] for r in rows()]
+        first, drawn, plain = opened()
+        check("a PDF is drawn with no extension there", drawn, plain)
+        shell(t="closeTab", id=first)
+        shell(t="activateTab", id=1)
+
+        open_extension_settings(app)
+        app.cmd("choose", folder)
+        settings_click(app, ".pbx-heading .text-button")
+        settings_wait(app, f"({INSTALLED}).includes('Looker')", 30)
+        close_settings(app)
+        pin(app, "Looker", True)
+        shell(t="activateTab", id=1)
+        install_from_store(app, UBOL_ID)
+        # Dark Reader opens a page of its own once it is in, so the store's is asked by its tab.
+        item = f"li[data-id={DARK_ID}]"
+        app.wait(f"!!document.querySelector({json.dumps(item)})", 20, tab=1)
+        drive_first_app.page_click(app, item + " button")
+        answer_prompt(app)
+        app.wait(f"document.querySelector({json.dumps(item + ' .status')}).textContent==='Installed'", 60, tab=1)
+        until(lambda: len(drive_first_app.tabs_of(app)["tabs"]) > 1, 8)
+        shell(t="activateTab", id=1)
+        until(lambda: drive_first_app.tabs_of(app)["active"] == 1)
+        visit(app, PAGE + "plain")
+        check("Dark Reader is at work in a web tab", drive_first_app.holds(app, "!!document.documentElement.dataset.darkreaderScheme", 20, tab=1), app.js("document.documentElement.outerHTML.slice(0,300)", tab=1))
+        check("and uBlock Origin Lite", fetch_ad(app) == "blocked")
+        check("and an extension's script for every page", app.js("document.documentElement.dataset.pbLooker", tab=1) == "here")
+        works = look(1)
+        calls = ("get", "script", "css", "message", "frames", "frame", "picture")
+        check("what it asks of a web tab it gets", all(works.get(c, "").startswith("got") and works[c] != "got null" for c in calls), works)
+
+        doc, drawn, now = opened()
+        check("a PDF is drawn with all three on", drawn)
+        check("and its page has nothing of theirs", now == plain, (plain, now))
+        found = look(doc)
+        check("the extension's list of tabs has no document", "failed" not in found and doc not in [t["id"] for t in json.loads(found["list"])] and "tides" not in found["list"], found.get("list"))
+        check("by its number it is refused all of it", all(found.get(c, "").startswith("refused") or found.get(c) == "got null" for c in calls), found)
+        check("and the viewer's own page", found["viewer"].startswith("refused"), found["viewer"])
+        told = [e for e in found["events"] if "project-b-document" in e or f'"tabId":{doc},' in e or f'"tabId":{doc}}}' in e or f"[{doc}," in e or "file://" in e]
+        check("no event told of it, and many of the web tab", not told and len(found["events"]) > 4, told or found["events"])
+        if app.js("!!document.querySelector('.pbx-action')"):
+            click(app, ".pbx-action")
+            time.sleep(1)
+        after = look(doc)
+        check("its button pressed over the document gives it nothing", all(after.get(c, "").startswith("refused") or after.get(c) == "got null" for c in calls), after)
+        check("and the document is still there", app.js("!!document.querySelector('.pdf-text')", tab=doc))
+    finally:
+        app.close()
+        files.shutdown()
+        for path in saved:
+            if os.path.exists(path):
+                os.remove(path)
+
+
 def user_scripts_checks():
     """chrome.userScripts, which Tampermonkey runs its scripts with: off until the person turns it on
     in the extension's details in Settings, on after a restart too, and off again when they say so."""
@@ -2177,7 +2333,7 @@ def click_store_button(app, kind):
 UNSIGNED = ["--pb-unsigned-store"]
 # The parts that install our test extension from the mock store. An official build ignores that
 # switch, so they can't run there.
-NEED_UNSIGNED = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, internal_checks, update_checks, mark_checks]
+NEED_UNSIGNED = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, internal_checks, update_checks, mark_checks, document_beside_checks]
 
 
 def store_switches(address):
@@ -2218,7 +2374,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # Parts by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, tools_address_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, document_beside_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, tools_address_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         names = [p.__name__.removesuffix("_checks") for p in parts]
         # Several names matched no part, and a run of nothing said "all passed" (2026-12-29).
         unknown = [a for a in sys.argv[1:] if a not in names]
