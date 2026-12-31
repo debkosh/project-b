@@ -148,8 +148,8 @@ amarit. Only a real login with the account's password unlocks them, and only for
 
 **What's needed:** log in at the Mac's desktop once after each boot, and stay logged
 in. Screen Sharing answers on port 5900 and reaches the login window. Then run `start.sh`. Tested
-on 2026-11-09: after that login the VM started at once. Whether it still starts with the screen
-locked is untested. The Mac is managed and reboots on its own, so this will come up again.
+on 2026-11-09: after that login the VM started at once. It starts with the screen locked too, tested
+on 2027-01-01: the refusal until then was deskrig's own. The Mac is managed and reboots on its own, so this will come up again.
 
 Not tried, on purpose: `sudo`, the keychain, or anything that goes around the enclave.
 
@@ -191,7 +191,7 @@ resize (bug 7).
 ### Several windows
 
 The last checks, after Cmd+Q, are of several windows ([windows.md](windows.md)), on a fresh
-app with real keys and clicks: Cmd+N makes a second window, a little down and right of the
+app with real keys and clicks: the app draws its shell in its window; Cmd+N makes a second window, a little down and right of the
 first and the same size; Cmd+L and typing go to the window clicked; a second start of the app
 with a URL opens it in a new tab in the window used last, which comes to the front; the Window
 menu lists both windows, and Cmd+` brings the other one to the front; Cmd+W on a window's
@@ -312,7 +312,7 @@ What the checks need, and what they say when it's missing:
   `tools/test.sh vm` uses the right one.
 - **The VM running**, by `start.sh`, which needs the desktop login below once per boot.
 - **This Mac's desktop unlocked, and deskrig allowed to record the screen**, for the VM's frames
-  ([Pictures](#pictures)). `deskrig status` and `deskrig setup permissions` say what's missing.
+  ([Pictures](#pictures)). `windows`, which is a release's launch check, needs neither. `deskrig status` and `deskrig setup permissions` say what's missing.
 - **The app installed in the VM**, by `install-dmg.sh`.
 
 `check.py` prints pass or FAIL for each check with what it measured, and saves a shot per step
@@ -351,6 +351,12 @@ checks used until 2026-11-12, came 0.2 to 14 s late, which looked like the app t
 late (bug 5). The cost: the window sits on the desktop while the VM runs, and the desktop has to
 stay logged in and unlocked. The capture works with other windows over it, but not with it
 minimised.
+
+`run.sh <DMG> windows` times nothing, so it takes its pictures inside the VM instead
+(`screen.Screen(inside=True)`), about half a second each, and runs with this Mac's screen locked.
+A release's launch check is that run: it waited for someone to unlock the Mac until 2027-01-01.
+It fails on an app that quits at its start and on one whose window stays blank, white or in the
+bar's colour, tried with stand-ins for each.
 
 ## Decisions
 

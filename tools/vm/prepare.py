@@ -61,7 +61,7 @@ def main():
     if answers():
         print("System Events: tart-guest-agent may control it")
         return
-    desk = screen.Screen()
+    desk = screen.Screen(inside=True)
     for _ in range(3):
         # Ask in the background, so the prompt is up while this looks for it.
         args = [a for line in ASK for a in ("-e", line)]

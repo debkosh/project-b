@@ -3,11 +3,14 @@ deskrig (github.com/debkosh/deskrig, a copy of its Python client is deskrig.py h
 
 deskrig sends the input inside the VM, through Tart's guest agent, and keeps the VM's latest
 frame in a mapped file from its window on this Mac, so a picture is never older than the screen
-(docs/vm-testing.md, Pictures). Coordinates are points; frames are pixels.
+(docs/vm-testing.md, Pictures). That window isn't drawn while this Mac's screen is locked, so
+checks that time nothing take their pictures inside the VM instead. Coordinates are points;
+pictures are pixels.
 """
 
 import os
 import sys
+import tempfile
 import time
 
 VM_HOME = os.path.expanduser("~/PW_TOOLS/macos-vm")
@@ -31,8 +34,17 @@ import deskrig
 
 
 class Screen:
-    def __init__(self):
+    def __init__(self, inside=False):
+        """With inside, every picture is a shot taken in the VM, about half a second each: this
+        Mac's screen can be locked."""
         self.target = deskrig.Target(VM)
+        self.inside = None
+        if inside:
+            self.inside = os.path.join(tempfile.mkdtemp(prefix="pb-vm-"), "screen.png")
+            self.height, self.width = self.image().shape[:2]
+            status = self.target.run("status", capture_output=True, text=True).stdout
+            self.scale = self.width / float(status.split("main display: ")[1].split()[0])
+            return
         try:
             self.frames = self.target.frames()
         except Exception as e:
@@ -44,6 +56,9 @@ class Screen:
 
     def image(self):
         """The VM's screen now, as an array of RGB, row then column, in pixels."""
+        if self.inside:
+            with Image.open(self.target.shot(self.inside)) as img:
+                return np.array(img.convert("RGB"))
         return self.frames.array()
 
     def wait_frame(self, timeout=20):

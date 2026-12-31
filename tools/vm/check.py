@@ -703,6 +703,16 @@ def new_tab(url):
     desk.key("return")
 
 
+def shell_drawn():
+    """Whether the app's own window shows the shell: the bar's colour, and dark text and icons
+    past the window buttons, which macOS draws. The bar's colour alone is a blank window's too."""
+    win = window()
+    if win is None:
+        return False
+    box = crop(desk.image(), win[0] + 90, win[1], win[2] - 90, win[3])
+    return float(np.mean(near(box, BAR, 8))) > 0.3 and int((box.max(axis=2) < 120).sum()) > 300 * desk.scale ** 2
+
+
 def window_checks():
     """Several windows, with the real keyboard and mouse: Cmd+N, keys and commands going to the
     window clicked, a second start's URL and a link macOS opens with the app in the window used
@@ -713,6 +723,9 @@ def window_checks():
     fresh_profile()
     time.sleep(1)
     launch()
+    drawn = until(shell_drawn, bool, 30)
+    shot("started")
+    check("the app draws its shell in its window", drawn)
     time.sleep(1.5)
     first = window_or_stop("the app starts with one window")
     desk.key("cmd+n")
@@ -2259,7 +2272,9 @@ os.makedirs(SHOTS, exist_ok=True)
 guest("/usr/bin/killall", "project_b")
 fresh_profile()
 time.sleep(1)
-desk = screen.Screen()
+# The checks of several windows time nothing, and a release's launch check is these alone: they
+# must run with this Mac's screen locked.
+desk = screen.Screen(inside=sys.argv[1:] == ["windows"])
 print(f"display {desk.width}x{desk.height}, shots in {SHOTS}", flush=True)
 # The VM's window on this Mac at another shape than the VM's screen shows black beside or under
 # the picture, and every point read from it is then off.
@@ -2267,8 +2282,8 @@ edges = desk.image()[:, :, :3]
 if any(int(edge.max()) < 12 for edge in (edges[-3:], edges[:, :3], edges[:, -3:])):
     screen.refuse(f"the VM's window on this Mac isn't the shape of the VM's screen: black at an edge of its "
                   f"{desk.width}x{desk.height} picture. Resize the window to the screen's size and run again.")
-about = (f"Real pixels: the macOS {guest('/usr/bin/sw_vers', '-productVersion')} VM ({VM})'s screen, from its window\n"
-         f"on this Mac by deskrig, {time.strftime('%Y-%m-%d %H:%M')}, not composites. Project B "
+about = (f"Real pixels: the macOS {guest('/usr/bin/sw_vers', '-productVersion')} VM ({VM})'s screen, {'shots taken in it' if desk.inside else 'from its window on this Mac'}\n"
+         f"by deskrig, {time.strftime('%Y-%m-%d %H:%M')}, not composites. Project B "
          f"{guest('/usr/bin/defaults', 'read', APP + '/Contents/Info', 'CFBundleVersion')} from /Applications.\n")
 with open(SHOTS + "/ABOUT.txt", "w") as f:
     f.write(about)
