@@ -4529,6 +4529,66 @@ def settings_back():
     check("and only then out of Settings", until(lambda: "settings" not in screen_parts()) is not None)
 
 
+def licences():
+    """About's Open source licences (docs/licences.md): opened, scrolled to its end, and its
+    last part's licence read. The last parts are Chromium's, which its build puts in the app."""
+    launch()
+    menu("Settings")
+    settings_section("About Project B", "Updates from")
+    # Its row is the last of About, under the release's notes. A row that opens a list is named
+    # by its label.
+    left, top, right, bottom = box(see("settings"))
+    across, high = (left + right) // 2, bottom - top
+    row = lambda: (lambda n: n if n is not None and top <= middle(n)[1] <= bottom - 40 else None)(named("settings", "Open source licences"))
+    for _ in range(10):
+        if row() is not None:
+            break
+        adb("shell", "input", "swipe", str(across), str(top + high * 3 // 4), str(across), str(top + high // 4), "300")
+        time.sleep(1)
+    tap(middle(row()))
+    check("About opens Open source licences", until(lambda: find("settings", text=starts("Project B is open source under the MIT licence"))) is not None)
+    shot("licences")
+    # The filter, and the link while it has left no part: it empties the filter, then goes.
+    tap(middle(see("settings", kind="android.widget.EditText")))
+    time.sleep(1)
+    type_text("zzzz")
+    check("the filter finds none of a name no part has", until(lambda: find("settings", text="No parts match")) is not None)
+    shot("licences-none")
+    tap(middle(see("settings", text="Go to Chromium's parts")))
+    check("its link empties the filter and goes down to Chromium's parts, which the build made", until(lambda: find("settings", text="Chromium's source code")) is not None)
+    # To the end: flings, until one changes nothing on the screen under its status bar. Android's
+    # tree has the rows that are off the screen too, so it can't say where the page is.
+    def page():
+        raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+        width = int.from_bytes(raw[0:4], "little")
+        return raw[16 + top * width * 4:16 + bottom * width * 4]
+    fling = lambda: adb("shell", "input", "swipe", str(across), str(top + high * 4 // 5), str(across), str(top + high // 5), "80")
+    flings, ended, began = 0, False, time.time()
+    while flings < 150 and not ended:
+        before = page()
+        for _ in range(3):
+            fling()
+        flings += 3
+        if flings == 3:
+            shot("licences-moving")
+        time.sleep(1.5)
+        ended = page() == before
+    shot("licences-end")
+    rows = lambda: [n for n in screen_parts()["settings"].iter("node") if n.get("class") == "android.widget.Button"]
+    last = rows()[-1]
+    across_last, down = middle(last)
+    print("     its last %s, after %d flings, %.0f s" % (last.get("text"), flings, time.time() - began), flush=True)
+    check("the list scrolls to its end, its last row on the screen", ended and top < down < bottom, (ended, box(last)))
+    texts = lambda: {n.get("text") for n in screen_parts().get("settings", ET.Element("none")).iter("node") if len(n.get("text") or "") > 200}
+    had = texts()
+    tap((across_last, down))
+    check("and opens its licence", until(lambda: texts() - had) is not None, last.get("text"))
+    fling()
+    time.sleep(1.5)
+    shot("licences-open")
+    close_settings()
+
+
 def home_screen_sites():
     """A site added to the Home screen (docs/web-apps.md, "On Android, in the one window"), by
     the launcher's own icon and real touches: its page alone on screen, Back, its links, another
@@ -10817,7 +10877,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, documents, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, licences, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, documents, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, typed_actions, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     names = [p.__name__ for p in every + named_only]

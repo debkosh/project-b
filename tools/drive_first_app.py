@@ -1362,6 +1362,25 @@ def settings_checks():
           (os.listdir(profile), app.cmd("evalsettings", "[document.activeElement.className, document.querySelector('[aria-label=File]').textContent.slice(0,80)]")))
     print(app.cmd("capture", os.path.join(OUT, "settings-keyboard.png")), flush=True)
 
+    # About's Open source licences (docs/licences.md): the lists are in Go, so the real app
+    # shows what its build put there.
+    settings("document.querySelector('.nav [data-parts~=licences]').click()")
+    time.sleep(0.3)
+    settings("document.querySelector('[data-section=licences]').click()")
+    listed = lambda of: settings(f"document.querySelectorAll('[data-licences={of}] .part').length")
+    deadline = time.time() + 10
+    while time.time() < deadline and not listed("ours"):
+        time.sleep(0.1)
+    parts = json.load(open(os.path.join(ROOT, "core/licences/ours/parts.json")))["parts"]
+    check("About's Open source licences lists every part of ours", listed("ours") == len(parts), (listed("ours"), len(parts)))
+    theirs = listed("chromium")
+    check("and Chromium's hundreds", theirs > 300, theirs)
+    last = "[...document.querySelectorAll('.licences .part')].at(-1)"
+    settings(f"({last}.scrollIntoView(), {last}.querySelector('button').click())")
+    time.sleep(0.5)
+    check("the last of them opens its licence", settings(f"({last}.querySelector('pre')?.textContent || '').trim().length") > 100)
+    print(app.cmd("capture", os.path.join(OUT, "settings-licences.png")), flush=True)
+
     # Cmd+W closes the settings tab, as it closes any tab.
     app.cmd("key", "cmd+w")
     time.sleep(0.5)
