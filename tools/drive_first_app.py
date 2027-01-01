@@ -5620,6 +5620,11 @@ def document_checks():
     def pids(app):
         r = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout
         rows = [l.split(None, 2) for l in r.splitlines()]
+        if LINUX:
+            # The app's zygote starts the pages' processes, and they keep its command line, so
+            # a page's process is a zygote's child. The other zygote, with --no-zygote-sandbox, has the GPU's.
+            zygotes = {x[0]: x[1] for x in rows if len(x) > 2 and "--type=zygote" in x[2] and "--no-zygote-sandbox" not in x[2]}
+            return {int(pid) for pid, parent in zygotes.items() if zygotes.get(parent) == str(app.pid)}
         return {int(x[0]) for x in rows if len(x) > 2 and x[1] == str(app.pid) and "--type=renderer" in x[2]}
 
     def renderers(app):
