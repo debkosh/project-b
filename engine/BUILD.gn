@@ -63,9 +63,13 @@ action("core") {
     target_os,
     target_cpu,
   ]
+
+  # Chromium's licences, which go inside Go (core/licences, docs/licences.md).
+  inputs = [ "$root_gen_dir/components/resources/about_credits.html" ]
+  deps = [ "//components/resources:about_credits" ]
   if (is_mac) {
-    inputs = [ "$root_out_dir/shell/.stamp" ]
-    deps = [ ":shell" ]
+    inputs += [ "$root_out_dir/shell/.stamp" ]
+    deps += [ ":shell" ]
     args += [ mac_deployment_target ]
   } else {
     args += [

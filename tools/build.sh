@@ -311,6 +311,8 @@ echo "$ROOT" > "$OUT/.pb-tree"
 # use_clang_modules: from Chromium 158 siso refuses a remote compile of a clang module, whose
 # depfile names the worker's own clang folder ("request is not relocatable"); with modules
 # off every compile is an ordinary one, local and remote alike.
+# generate_about_credits: Chromium's licences, which the app lists (docs/licences.md); without
+# it only an official build makes them.
 cat > "$OUT/args.gn" <<ARGS
 is_debug = false
 is_component_build = false
@@ -326,6 +328,7 @@ ffmpeg_branding = "Chrome"
 project_b_go = "$GO"
 project_b_node = "$NODE"
 use_clang_modules = false
+generate_about_credits = true
 ARGS
 if [ "$RELEASE" = 1 ]; then
   cat >> "$OUT/args.gn" <<ARGS

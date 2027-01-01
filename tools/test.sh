@@ -137,6 +137,8 @@ mock() {
     run "README's diagram names the Chromium major in CHROMIUM_VERSION (docs/chromium-upgrade.md)" python3 -c 'import sys; m = open("CHROMIUM_VERSION").read().split(".")[0]; ok = f"Chromium {m} content" in open("README.md").read(); print("ok   README names Chromium " + m if ok else "FAIL README.md doesn\x27t say Chromium " + m + " content"); sys.exit(0 if ok else 1)'
     run "our resource paks hold all content_shell's (engine/paks.gni, docs/chromium-upgrade.md)" python3 tools/pak_check.py
     run "the OS's capabilities (oskit)" go -C oskit test ./...
+    run "everything the app ships has its licence on the page (tools/licences.py, docs/licences.md)" python3 tools/licences.py --check
+    run "and the check of it fails for each way one can be missing (tools/licences_test.py)" python3 tools/licences_test.py
     run "the blocking lists' publisher (tools/lists, docs/blocking.md)" go -C tools/lists test ./...
     run "the blocker's library, libpbblock's C interface and a snapshot across a swap (core/blocking/lib)" sh -c 'cd core/blocking/lib && PATH="$HOME/.cargo/bin:$PATH" cargo test --locked'
     run "the blocking lists against Brave's catalogue (tools/lists-vs-brave.py)" python3 -I tools/lists/lists_vs_brave_test.py

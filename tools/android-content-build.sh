@@ -113,6 +113,7 @@ project_b_version = "$VERSION"
 project_b_version_code = $VERSION_CODE
 project_b_without = ""
 enable_desktop_android_extensions = true
+generate_about_credits = true
 # V8's newer generator runs gn on the whole of Chromium, Chrome too, which refuses that argument.
 v8_use_metagen = false
 ARGS

@@ -1,8 +1,8 @@
 // Package licences is what Settings' "Open source licences" lists (docs/licences.md): every
 // part the app is made of, with its licence. Ours, in ours/, are written by tools/licences.py
 // and kept in the repo; Chromium's, chromium/credits.zip, are made by the build
-// (engine/chromium_licences.py), which a build that isn't published may be without. Both are
-// the same files: parts.json, and the texts it names.
+// (engine/chromium_licences.py), so the mock engine may be without them. Both are the same
+// files: parts.json, and the texts it names.
 package licences
 
 import (

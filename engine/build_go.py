@@ -17,6 +17,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import chromium_licences
+
 # GN's names for the target, as Go names them.
 GOOS = {"mac": "darwin", "linux": "linux", "android": "android"}
 GOARCH = {"arm64": "arm64", "x64": "amd64"}
@@ -306,6 +309,12 @@ def main():
     # Inside the source tree the repo is reached through src/project_b.
     link = os.path.relpath(os.path.join(build_dir, "../../project_b"), build_dir)
     dist = os.path.join(repo, "core", "shellfiles", "dist")
+    version_file = os.path.join(build_dir, "../../chrome/VERSION")
+    parts = dict(line.strip().split("=", 1) for line in open(version_file) if "=" in line)
+    chromium = ".".join(parts[k] for k in ("MAJOR", "MINOR", "BUILD", "PATCH"))
+    # Chromium's licences, which its own build made first, go inside Go too (core/licences).
+    chromium_licences.pack(os.path.join(build_dir, "gen", "components", "resources", "about_credits.html"), chromium,
+                           os.path.join(repo, "core", "licences", "chromium", "credits.zip"))
 
     env = dict(os.environ)
     env.update({
@@ -317,10 +326,7 @@ def main():
         "PATH": os.path.dirname(go) + ":/usr/bin:/bin",
     })
     if target_os in ("mac", "linux"):
-        # Chromium's version, for --version, which Go prints (core/cmd/lib PBInit).
-        version_file = os.path.join(build_dir, "../../chrome/VERSION")
-        parts = dict(line.strip().split("=", 1) for line in open(version_file) if "=" in line)
-        chromium = ".".join(parts[k] for k in ("MAJOR", "MINOR", "BUILD", "PATCH"))
+        # Chromium's version is for --version, which Go prints (core/cmd/lib PBInit).
         deps = [os.path.relpath(version_file, build_dir)]
         shutil.rmtree(dist)
         # Each build flag the build has is a Go build tag of the same name.
