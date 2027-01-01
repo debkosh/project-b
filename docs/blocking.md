@@ -558,9 +558,9 @@ So the package is split by list, and a list that changed sends only its change:
   the regional ones each their own. The release carries each list unchanged in meaning,
   with `LICENSES.txt` naming its licence and home, and the workflow's sources say where each
   came from.
-- **A licences page** in the app (Settings, About, Licences; there is none today) lists
-  adblock-rust and its crates, and each list in use with its licence and home. Chromium's
-  own notices go on the same page when it is made.
+- **The app names them:** adblock-rust and its crates are on Settings' Open source licences
+  ([licences.md](licences.md)); each list's licence and home are in the release's `LICENSES.txt`,
+  as the app downloads the lists and doesn't ship them.
 - **Before the branch ships,** the owner reads the licences table once; this is the reading of a
   developer, not a lawyer's.
 

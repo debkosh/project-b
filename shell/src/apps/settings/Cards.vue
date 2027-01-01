@@ -10,6 +10,7 @@ import Import from './Import.vue';
 import Keyboard from './Keyboard.vue';
 import KeysRow from './KeysRow.vue';
 import Languages from './Languages.vue';
+import Licences from './Licences.vue';
 import ProfileRows from './ProfileRows.vue';
 import Row from './Row.vue';
 import Rows from './Rows.vue';
@@ -45,6 +46,7 @@ const blocks = {
   import: Import,
   keyboard: Keyboard,
   languages: Languages,
+  licences: Licences,
   passkeys: Passkeys,
   passwords: Passwords,
   releaseNotes: ReleaseNotes,
@@ -65,14 +67,14 @@ const cards = computed(() => props.section.cards.map((c) => (typeof c === 'strin
   <template v-for="(card, i) in cards" :key="i">
     <!-- While search has words, a block that isn't made of rows is a row that goes to it. -->
     <div v-if="typeof card === 'string' && searching && blockRows[card]" class="card block">
-      <Row :label="blockRows[card].label" :hint="blockRows[card].hint" :summary="blockRows[card].summary()" :opens="card" />
+      <Row :label="blockRows[card].label" :hint="blockRows[card].hint" :summary="blockRows[card].summary()" :words="blockRows[card].words" :opens="card" />
     </div>
     <component :is="blocks[card]" v-else-if="typeof card === 'string'" class="block" :data-part="card" />
     <section v-else class="block" :aria-label="card.heading || undefined">
       <h2 v-if="card.heading" :class="{ leads: i === 0 }">{{ card.heading }}</h2>
       <div class="card">
         <template v-for="p in card.rows" :key="p">
-          <Row v-if="lists[p]" :label="lists[p].label" :hint="lists[p].hint" :summary="lists[p].summary()" :opens="p" />
+          <Row v-if="lists[p]" :label="lists[p].label" :hint="lists[p].hint" :summary="lists[p].summary()" :words="lists[p].words" :opens="p" />
           <KeysRow v-else-if="p === 'keys'" />
           <ProfileRows v-else-if="p === 'profile'" />
           <ClearData v-else-if="p === 'clearData'" />

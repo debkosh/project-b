@@ -1312,6 +1312,39 @@
   "in": "settings"
  },
  {
+  "id": "settings.licences",
+  "kind": "page",
+  "name": "Settings: Open source licences",
+  "when": "Someone opens Open source licences, at the end of About Project B.",
+  "doc": "docs/licences.md#the-page",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^About Project B/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Open source licences"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Filter open source licences by name"
+  },
+  "in": "settings"
+ },
+ {
   "id": "settings.search",
   "kind": "page",
   "name": "Settings search results",

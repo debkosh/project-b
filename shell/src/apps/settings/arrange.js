@@ -124,6 +124,11 @@ export const lists = {
     hint: 'What sites can do here, the most needed first',
     summary: () => '',
   },
+  licences: {
+    label: 'Open source licences',
+    words: 'licence license licenses credits third party',
+    summary: () => '',
+  },
 };
 
 // While search has words, a block that isn't made of rows shows as a row of its own, which
@@ -254,7 +259,7 @@ const sectionList = () => [
     },
   },
   { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', cards: [['keys'], 'keyboard'], summary: keysSummary },
-  { id: 'about', label: 'About Project B', icon: 'about', cards: [['version', 'autoUpdate', 'channel'], 'releaseNotes', ['runSetup']], summary: aboutSummary },
+  { id: 'about', label: 'About Project B', icon: 'about', cards: [['version', 'autoUpdate', 'channel'], 'releaseNotes', ['runSetup', 'licences']], summary: aboutSummary },
   { id: 'flags', label: 'Flags', icon: 'flags', below: true, cards: ['flags'], summary: () => '' },
   { id: 'webFeatures', label: 'Web features', icon: 'webFeatures', below: true, cards: ['webFeatures'], summary: () => '' },
 ];

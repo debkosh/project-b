@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**360 screens, 69 not yet brought up by the runner.**
+**361 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -90,6 +90,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `menu app.settings`; click the button **/^Flags/**.
 - **Settings: Web features** `settings.webFeatures` ([doc](web-features.md#in-settings)): Someone opens Web features, below the line in Settings' list.
   fire `menu app.settings`; click the button **/^Web features/**.
+- **Settings: Open source licences** `settings.licences` ([doc](licences.md#the-page)): Someone opens Open source licences, at the end of About Project B.
+  fire `menu app.settings`; click the button **/^About Project B/**; click the button **Open source licences**.
 - **Settings search results** `settings.search` ([doc](settings.md#search)): Someone types in Search settings.
   fire `menu app.settings`; click the searchbox **Search settings**; type `theme`.
 - **Settings on a phone: list of sections** `settings.phone.list` ([doc](settings.md#on-a-phone)): Someone opens Settings on a phone.

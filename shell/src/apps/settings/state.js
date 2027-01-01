@@ -69,6 +69,10 @@ export const state = reactive({
   // The web-features registry for this platform, the most needed first: each feature, what it
   // is, and what a person gets of it here. Read only.
   webFeatures: [],
+  // Open source licences, once its page asks (docs/licences.md): {ours, chromium}, each a
+  // list of parts {id, name, version, url}; and the texts read so far, by their part's id.
+  licences: null,
+  licenceTexts: {},
   // This profile in the list: its name, the template it was made from or last reset to,
   // the templates, the id of the shell it loads, and the shells to choose from, each with
   // its id and name. null in a copy on a folder named outright, which isn't listed.
@@ -286,6 +290,12 @@ export function connect() {
           break;
         case 'flags':
           state.flags = m.flags;
+          break;
+        case 'licences':
+          state.licences = m.licences;
+          break;
+        case 'licence':
+          state.licenceTexts[m.id] = m.text;
           break;
         case 'profile':
           state.profile = m.profile;

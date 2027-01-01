@@ -162,7 +162,8 @@ More about the project: [debkosh.com/project-b](https://debkosh.com/project-b).
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
-Chromium keeps its own licences.
+Chromium keeps its own licences. The app lists the licence of everything it is made of in
+Settings, About Project B, Open source licences ([docs/licences.md](docs/licences.md)).
 The field matching that finds sign-in fields is DuckDuckGo's
 ([duckduckgo-autofill](https://github.com/duckduckgo/duckduckgo-autofill)), used as published
 under the Apache License 2.0: its licence is in

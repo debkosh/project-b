@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**299 actions and messages, 291 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**302 actions and messages, 294 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -192,6 +192,8 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `importFile` | ui | **no** | `import_spaces_test.go`, `imports_test.go` |
 | `keepCookies` | page:settings | **no** | `quit_erasure_test.go` |
 | `layout` | mkshell, page:picker | **no** | `app_test.go`, `focus_test.go`, `video_test.go`, `first-app.cjs` |
+| `licence` | page:settings | **no** | `licences_settings_test.go` |
+| `licences` | page:settings | **no** | `licences_settings_test.go` |
 | `listHistory` | mkshell | **no** | `history_test.go`, `mwshell-holds.cjs`, `pbshell.cjs` |
 | `makeDefault` | page:settings, page:welcome | yes | `default_browser_settings_test.go`, `drive_android.py` |
 | `menuOpened` | mkshell, mwshell | **no** | `settings_prepare_test.go` |
@@ -214,6 +216,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `openFolderAnswer` | mkshell | **no** | `open_folder_test.go`, `mwshell-holds.cjs`, `pbshell-bookmarks.cjs` |
 | `openHelp` | page:settings | **no** | `help_settings_test.go`, `password-settings.cjs` |
 | `openInWorkspace` | page:settings | **no** | `app_test.go` |
+| `openLicenceHome` | page:settings | **no** | `licences_settings_test.go` |
 | `openWorkspaceSettings` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `passkeyDelete` | page:settings | **no** | `passkey-settings.cjs` |
 | `passkeyScan` | page:settings | **no** | `passkey-settings.cjs` |

@@ -223,7 +223,7 @@ a card's parts is drawn as the row that opens it. `arrange.js` also says where e
 What the page shows is an address, `state.section`, which Go may name as it opens the page
 (`OpenSection`): a section (`profile`, `appearance`, `start`, `privacy`, `about`, ...), a part
 (`import`, `sync`, `flags`, `version`), or a list (`workspaces`, `sites`, `sites/<site>`,
-`sites/<origin>`, `blockLists`, `keyboard`, `sparks`, `extensions`, `webFeatures`). The page shows the
+`sites/<origin>`, `blockLists`, `keyboard`, `sparks`, `extensions`, `webFeatures`, `licences`). The page shows the
 section that is it or holds it, or a list's own page, as Sites'. The site panel's Details
 opens `sites/<origin>`, the page of that origin's site with that origin's settings whether
 or not it has any, an extension's Manage opens `extensions`, and a `project-b://sync` link opens

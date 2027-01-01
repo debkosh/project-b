@@ -517,6 +517,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings.AddPart(a.secureDNSSettingsPart())
 	a.Settings.AddPart(a.syncSettingsPart())
 	a.Settings.AddPart(a.helpSettingsPart())
+	a.Settings.AddPart(a.licencesSettingsPart())
 	a.registerActions(e)
 
 	a.Tabs.AddGate(a.Policy.IsAllowedURL)
