@@ -4589,23 +4589,26 @@ def licences():
     close_settings()
 
 
-def half_typed(what, field, none):
+def half_typed(what, field, none, part="settings"):
     """Types a word nothing has into the field and checks that the page looks for it while the
     keyboard still holds the word, underlined, with no space or Enter to end it. none tests the
     text that says nothing matched."""
     tap(middle(field))
     time.sleep(1)
     type_text("zzzz")
-    check("%s looks for a word the keyboard hasn't ended" % what, until(lambda: find("settings", text=none), 8) is not None)
+    check("%s looks for a word the keyboard hasn't ended" % what, until(lambda: find(part, text=none), 8) is not None)
     shot("half-typed-" + what.lower().replace(" ", "-"))
     key(62)
-    check("and once a space ends it", until(lambda: find("settings", text=none), 8) is not None)
+    check("and once a space ends it", until(lambda: find(part, text=none), 8) is not None)
 
 
 def searches_as_typed():
-    """Settings' searches on a phone, whose keyboard holds the word being typed until it ends
-    (docs/settings.md, "Search"): each finds as the letters come. Passwords' is in
-    passwords_on_the_phone, as it needs a login, and Keyboard isn't on a phone."""
+    """The searches of our pages on a phone, whose keyboard holds the word being typed until it
+    ends (docs/settings.md, "Search"): each finds as the letters come. Settings', two of its
+    filters, and Bookmarks', History's and Downloads'. Passwords' is in passwords_on_the_phone, as it needs
+    a login, and Keyboard isn't on a phone."""
+    profile_file("bookmarks.json", {"version": 2, "last": "", "entries": [
+        {"id": "b1", "parent": "", "kind": "bookmark", "title": "Page A", "url": "http://" + BASE + "/a", "added": 1, "modified": 1, "place": "a"}]})
     kept = profile_json("sites.json")
     profile_file("sites.json", {**kept, **{"https://s%d.example" % i: {"camera": "allow"} for i in range(9)}})
     field = lambda: see("settings", kind=FIELD)
@@ -4622,6 +4625,23 @@ def searches_as_typed():
         opened()
         settings_section("Web features", starts("What sites can do in Project B"))
         half_typed("Web features filter", field(), "No features match")
+        launch()
+        menu("Bookmarks")
+        see("page", text=starts("Page A"))
+        half_typed("Bookmarks search", see("page", kind=FIELD), "No bookmarks match.", "page")
+        # A page to be in History, and a video whose pieces are gone, a row that leaves no file.
+        launch()
+        go(BASE + "/a")
+        asked("/a")
+        menu("History")
+        half_typed("History search", see("page", kind=FIELD), "No pages in your history match.", "page")
+        launch()
+        go(BASE + "/gone/ts/index.m3u8")
+        until(lambda: notification_of("pb-gone.mp4"), 20)
+        menu("Downloads")
+        see("page", text=lambda t: "pb-gone" in (t or ""))
+        tap(middle(see_named("page", "Search")))
+        half_typed("Downloads search", see("page", kind=FIELD), "Nothing found", "page")
     finally:
         profile_file("sites.json", kept)
 
