@@ -5868,19 +5868,22 @@ def document_checks():
         check("closing a form with something unsaved in it asks", asks, app.js(words))
         button("Stay")
         check("and Stay keeps it", holds(app, f"!{words}", 5) and app.js(f"{boat}.value", tab=form) == "Kittiwake", tabs_of(app))
-        # A save that fails says so, and the form stays unsaved.
-        folder = os.path.dirname(next(r["path"] for r in rows() if r["name"].startswith("form")))
-        os.chmod(folder, 0o555)
-        try:
-            page_click(app, "button[aria-label='Save a copy']")
-            says = holds(app, f"{words}.includes(\"Couldn't save a copy\")", 10)
-        finally:
-            os.chmod(folder, 0o755)
-        time.sleep(0.5)
-        app.cmd("capture", os.path.join(OUT, "document-save-failed.png"), timeout=10)
-        check("a copy that can't be saved says so", says, app.js(words))
-        button("OK")
-        holds(app, f"!{words}", 5)
+        # A save that fails says so, and the form stays unsaved. Root writes into a read-only folder too.
+        if os.geteuid() == 0:
+            skip("a copy that can't be saved says so", "root, as in the Linux container, may write anywhere")
+        else:
+            folder = os.path.dirname(next(r["path"] for r in rows() if r["name"].startswith("form")))
+            os.chmod(folder, 0o555)
+            try:
+                page_click(app, "button[aria-label='Save a copy']")
+                says = holds(app, f"{words}.includes(\"Couldn't save a copy\")", 10)
+            finally:
+                os.chmod(folder, 0o755)
+            time.sleep(0.5)
+            app.cmd("capture", os.path.join(OUT, "document-save-failed.png"), timeout=10)
+            check("a copy that can't be saved says so", says, app.js(words))
+            button("OK")
+            holds(app, f"!{words}", 5)
         page_click(app, "button[aria-label='Save a copy']")
         deadline = time.time() + 15
         while time.time() < deadline and not [r for r in rows() if r["name"] == "form - filled in.pdf" and r["state"] == "done"]:
