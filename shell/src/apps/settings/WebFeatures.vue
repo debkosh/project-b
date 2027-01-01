@@ -45,7 +45,7 @@ function onFilterEscape(e) {
     <section class="filter-section" aria-label="Filter">
       <FilterField
         v-model="filter"
-        class="filter"
+        class="text-field filter"
         type="text"
         aria-label="Filter web features"
         placeholder="Filter, such as camera or doesn't work"

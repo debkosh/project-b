@@ -6,9 +6,9 @@ import { ref } from 'vue';
 // space or Enter ends it, and Vue's v-model on an input waits for that; this reads the field.
 const text = defineModel({ type: String, default: '' });
 const input = ref(null);
-defineExpose({ focus: (how) => input.value?.focus(how) });
+defineExpose({ focus: (how) => input.value?.focus(how), select: () => input.value?.select() });
 </script>
 
 <template>
-  <input ref="input" class="text-field" :value="text" spellcheck="false" @input="text = $event.target.value" />
+  <input ref="input" :value="text" spellcheck="false" @input="text = $event.target.value" />
 </template>

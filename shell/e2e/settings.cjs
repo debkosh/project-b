@@ -12,6 +12,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
+const halfTyped = require('./halfTyped.cjs');
 
 
 const root = path.resolve(__dirname, '../..');
@@ -983,6 +984,11 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('a key the browser wins carries a tag, and a page-first key none', await until(async () => (await page.locator('button.action', { hasText: 'Close Tab' }).textContent()).includes('Browser first, not in full screen') && !(await page.locator('button.action', { hasText: 'Open Location' }).textContent()).includes('Browser first')));
   check('the list has no buttons of its own: no plus, remove or reset', (await page.getByRole('button', { name: /^(Add a key for|Remove |Reset (?!all))/ }).count()) === 0);
   check('the keymap follows its template until an edit', keymapFile() === null);
+  const shortcuts = page.getByLabel('Filter shortcuts');
+  const ended = await halfTyped(page, shortcuts, 'zzzz');
+  check('its filter looks for a word the keyboard hasn\'t ended, as Japanese\'s holds it', await until(() => page.getByText('No shortcuts match').isVisible()));
+  await ended();
+  await shortcuts.fill('');
   check('with the standard shell in use, no shell\'s own actions show, and no Shells part', (await page.getByRole('region', { name: 'Shells' }).count()) === 0 &&
     (await page.locator('button.action', { hasText: 'Split right' }).count()) === 0 && (await page.locator('button.action', { hasText: 'Open Command Bar' }).count()) === 0);
   await fetch(`${base}/settings/send?tab=${(await regions()).settings}`, { method: 'POST', body: JSON.stringify({ t: 'setShell', text: 'arshell' }) });

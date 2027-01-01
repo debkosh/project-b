@@ -1194,8 +1194,12 @@ const noNoticeYet = {
         const field = ui.getByRole('textbox', { name: 'Find in page' });
         await fire('menu', 'find.open');
         rule(20, 'the find key opens a text box named Find in page, with the keyboard in it', await until(async () => (await field.isVisible()) && (await field.evaluate((el) => el === document.activeElement))));
-        await field.pressSequentially('mock');
         const shows = (s) => until(async () => (await ui.locator('body').innerText()).includes(s));
+        const ended = await lib.halfTyped(w.page, field, 'mock');
+        rule(20, 'it searches for a word the keyboard hasn\'t ended, as a phone\'s or Japanese\'s holds it', await shows('3'));
+        await ended();
+        await field.fill('');
+        await field.pressSequentially('mock');
         rule(20, 'typing searches, and the count shows', await shows('3'));
         await field.press('Enter');
         rule(20, 'Enter shows the next match', await shows('2'));

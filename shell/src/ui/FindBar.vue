@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import FilterField from '@/ui/FilterField.vue';
 import { pushEscape } from '@/ui/escape.js';
 import { closeFind, findNext, findText, focusPage, keyLabel, send, state } from '@/sdk/vue.js';
 import { findBar } from './find.js';
@@ -52,14 +53,13 @@ function close() {
 <template>
   <div v-if="open" v-shell class="find-bar" role="search" aria-label="Find in page">
     <div class="box" :class="{ missed }">
-      <input
+      <FilterField
         ref="field"
         v-model="text"
         class="text-field"
         type="text"
         aria-label="Find in page"
         placeholder="Find in page"
-        spellcheck="false"
         @input="findText(tab(), text)"
         @keydown.enter.exact.prevent="findNext(tab(), true)"
         @keydown.shift.enter.prevent="findNext(tab(), false)"

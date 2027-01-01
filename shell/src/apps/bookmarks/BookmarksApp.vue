@@ -3,6 +3,7 @@ import { hostName } from '@/names.js';
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import Dialog from '@/ui/Dialog.vue';
+import FilterField from '@/ui/FilterField.vue';
 import { pageHistory, upTo } from '@/ui/escape.js';
 import RowMenu from '@/ui/RowMenu.vue';
 import { growing } from '@/ui/growing.js';
@@ -279,7 +280,7 @@ keepTop(content);
           <h1>{{ text ? 'Search results' : here.title }}</h1>
         </div>
         <button type="button" class="text-button new-here" @click="newFolder">New folder</button>
-        <input v-model="text" class="text-field search" type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" />
+        <FilterField v-model="text" class="text-field search" type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" />
       </header>
 
       <main ref="content" class="content">

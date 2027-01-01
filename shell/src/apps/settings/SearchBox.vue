@@ -26,6 +26,7 @@ function onEscape(e) {
     <FilterField
       ref="field"
       v-model="query"
+      class="text-field"
       type="search"
       aria-label="Search settings"
       placeholder="Search settings"

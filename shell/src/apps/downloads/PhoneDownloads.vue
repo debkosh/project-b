@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import ActionSheet from '@/ui/ActionSheet.vue';
 import Dialog from '@/ui/Dialog.vue';
+import FilterField from '@/ui/FilterField.vue';
 import LineIcon from '@/ui/LineIcon.vue';
 import { addressWords, nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { find } from '@/ui/filter.js';
@@ -145,7 +146,7 @@ watch(
     <h1 v-if="searching" class="hidden-heading">Downloads</h1>
     <header class="top">
       <button type="button" class="icon" aria-label="Back" @click="searching ? closeSearch() : send({ t: 'close' })"><LineIcon name="back" /></button>
-      <input v-if="searching" ref="field" v-model="text" class="search" type="search" aria-label="Search downloads" placeholder="Search downloads" enterkeyhint="search" />
+      <FilterField v-if="searching" ref="field" v-model="text" class="search" type="search" aria-label="Search downloads" placeholder="Search downloads" enterkeyhint="search" />
       <button v-if="searching && text" type="button" class="icon" aria-label="Clear search" @click="(text = ''), field?.focus()"><LineIcon name="close" /></button>
       <h1 v-else-if="!searching" class="title">Downloads</h1>
       <button v-if="!searching" type="button" class="icon" aria-label="Search" @click="openSearch"><LineIcon name="search" /></button>

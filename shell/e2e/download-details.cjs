@@ -89,6 +89,10 @@ async function phonePage(page, w) {
   await page.getByRole('searchbox', { name: 'Search downloads' }).fill('quarterly');
   const names = async () => (await page.getByRole('listitem').evaluateAll((items) => items.map((i) => i.getAttribute('aria-label'))));
   check('Search finds by name, and leaves the rest out', await until(async () => (await names()).length > 0 && (await names()).every((n) => n.includes('quarterly'))), JSON.stringify(await names()));
+  await page.getByRole('searchbox', { name: 'Search downloads' }).fill('');
+  const ended = await lib.halfTyped(w.page, page.getByRole('searchbox', { name: 'Search downloads' }), 'quarterly');
+  check('and as the keyboard is still on the word', await until(async () => (await names()).length > 0 && (await names()).every((n) => n.includes('quarterly'))), JSON.stringify(await names()));
+  await ended();
   check('with our own × to clear it', await page.getByRole('button', { name: 'Clear search' }).isVisible());
   await shots(w.page, 'page-search');
   await page.getByRole('button', { name: 'Back' }).click();

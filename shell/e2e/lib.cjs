@@ -292,4 +292,6 @@ lib.unheard = (frame, controls) => frame.evaluate((sel) => {
   return out;
 }, controls);
 
+lib.halfTyped = require('./halfTyped.cjs');
+
 module.exports = lib;

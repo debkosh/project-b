@@ -201,9 +201,10 @@ them while there are words. Escape empties the field and the page is as it was; 
 anywhere, from the list or a row found, ends the search. Every
 `Row.vue` says whether it matches and counts itself in its section (`search.js`).
 
-This field and the filters of Sites, Passwords, Web features and Open source licences are
-`FilterField.vue`, which finds as the letters come: a phone's keyboard holds the word being typed
-until it ends, and Vue's `v-model` on a plain input waits for that.
+This field and every filter in Settings are `FilterField.vue`, and so are the searches of
+Bookmarks and of Downloads on a phone, and the Vue shells' find bar. It finds as the letters
+come: a phone's keyboard holds the word being typed until it ends, as Japanese's does on a
+computer, and Vue's `v-model` on a plain input waits for that.
 
 ## On a phone
 

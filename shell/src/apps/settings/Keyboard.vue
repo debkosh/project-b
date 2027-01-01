@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import FilterField from '@/ui/FilterField.vue';
 import { comboOf, shown } from '@/keys.js';
 import { pushEscape } from '@/ui/escape.js';
 import { find } from '@/ui/filter.js';
@@ -279,11 +280,10 @@ const replaceable = (t) => !t.key.locked && !t.key.fromOS;
     </section>
 
     <section class="filter-section" aria-label="Filter">
-      <input
+      <FilterField
         v-model="filter"
         class="text-field filter"
         type="text"
-        spellcheck="false"
         aria-label="Filter shortcuts"
         placeholder="Filter by name or key"
         @keydown.esc="onFilterEscape"

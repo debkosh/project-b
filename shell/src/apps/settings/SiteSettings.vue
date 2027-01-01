@@ -211,7 +211,7 @@ const uid = useId();
     <FilterField
       v-if="state.sites.length > filterAfter"
       v-model="filter"
-      class="filter"
+      class="text-field filter"
       type="search"
       aria-label="Filter sites"
       placeholder="Filter sites"
