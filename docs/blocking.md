@@ -446,7 +446,8 @@ So the package is split by list, and a list that changed sends only its change:
   starts it every six to fifteen hours, so a run can find most lists changed, about ten files
   each. So it uploads forty files, then waits half a minute, and tries a refused batch again
   after two minutes. A run that fails while uploading leaves files no manifest names; the
-  next run deletes them before it uploads (`tools/lists/prune.sh`).
+  next run deletes them before it uploads (`tools/lists/prune.sh`). GitHub answers some deletes
+  with an error: each is tried three times, then left to the next run, and the lists still go up.
 - **One file for the app.** The app reads `manifest.signed` alone. GitHub serves a replaced
   file's old copy for up to about a minute, each file for its own time, so the manifest and
   its signature read apart can come as a pair that doesn't match

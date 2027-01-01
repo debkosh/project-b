@@ -129,12 +129,30 @@ The seams:
 - **GitHub as our only server.** The lists and the app's updates are files on GitHub
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
-  come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
-  block lists three days old, a new profile an hour without block lists.
+  come hours apart, and a release's file is deleted before its next is uploaded, and
+  it answers some deletes with an error. Three so far: block lists three days old, a new profile
+  an hour without block lists, lists held up by one delete.
 - **What the system keeps longer than the app.** A notification the app puts on the system is
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## One delete GitHub refused held up every block list, 2027-01-01
+
+- **Seen:** by the orchestrator, in the Lists workflow's runs. 17 of the last 60 failed, all
+  from 30 December on, and a failed run publishes nothing. The lists were up to
+  a few hours late, never broken.
+- **Cause:** before it uploads, the workflow deletes the old files from the release, up to some
+  eighty in a run. GitHub answered one delete with "HTTP 500", and the script stopped at the
+  first error, so the upload after it never ran. All 17 logs end the same way.
+- **Seam:** GitHub as our only server. An upload that fails was tried again; a delete wasn't.
+- **Why it was missed:** the deletes were written as commands that work or mean something is
+  wrong, and the test's own GitHub never refused one. And a failed run tells no session.
+- **Fix:** the lists-prune-retry branch. tools/lists/prune.sh tries what is left twice more,
+  after 15 seconds and after a minute, takes a file already gone as deleted, and leaves the rest
+  to the next run with a warning. A listing that fails still stops the run.
+- **Guard:** tools/lists/prune_test.sh, with a delete that fails once, one that always fails,
+  one done but answered with an error, and a listing that fails.
 
 ## Searches on a phone didn't find as you typed, 2027-01-01
 
