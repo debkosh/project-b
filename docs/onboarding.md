@@ -59,8 +59,8 @@ And on the second mocks, 2026-11-17:
   "remove the machinery for installed app icons... just ship the icons". So all six ship
   with us (`shell/src/ui/logos`), the same for every profile, and nothing reads an
   installed app's icon. Edge's (MIT), Brave's (MPL 2) and Arc's (public domain) are the
-  SVGs Wikimedia Commons keeps; Safari's, which Commons doesn't have, is the app's own icon
-  at 128 pixels.
+  SVGs Wikimedia Commons keeps. Safari's row has a plain globe of our own, as Commons has
+  no logo of it.
 - **Reading another browser's data is a module of its own,** "so that we can use it as a
   separate project too if required": see [The importer](#the-importer-a-module-of-its-own).
 - **The search engine doesn't come over** (the owner, 2026-11-18: "remove the search engine

@@ -20,7 +20,7 @@
 {"name": "Bergamot Translator", "version": "", "url": "https://github.com/browsermt/bergamot-translator", "text": "1f256ecad1928805.txt", "from": "translate"},
 {"name": "bitflags", "version": "2.13.2", "url": "https://github.com/bitflags/bitflags", "text": "6485b8ed310d3f03.txt", "from": "Rust"},
 {"name": "brotli", "version": "", "url": "", "text": "3d180008e36922a4.txt", "from": "viewer"},
-{"name": "Browser logos on the import page", "version": "", "url": "https://commons.wikimedia.org", "text": "1b79c577a5f8dc2e.txt", "from": "file"},
+{"name": "Browser logos on the import page", "version": "", "url": "https://commons.wikimedia.org", "text": "e9847966db9dc6b0.txt", "from": "file"},
 {"name": "CLD2", "version": "", "url": "https://github.com/CLD2Owners/cld2", "text": "c71d239df91726fc.txt", "from": "translate"},
 {"name": "CLI11", "version": "", "url": "https://github.com/CLIUtils/CLI11", "text": "82b1de8bd2cbd894.txt", "from": "translate"},
 {"name": "clsx", "version": "2.1.1", "url": "https://www.npmjs.com/package/clsx", "text": "9a9edad7baae5262.txt", "from": "npm"},

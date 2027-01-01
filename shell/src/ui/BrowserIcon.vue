@@ -8,10 +8,8 @@ import { computed } from 'vue';
 // browser no one named, a plain mark. Each page is one file, so they go in it as data:
 // URLs.
 const svgs = import.meta.glob('./logos/*.svg', { query: '?raw', import: 'default', eager: true });
-const pngs = import.meta.glob('./logos/*.png', { query: '?inline', import: 'default', eager: true });
 const logos = {};
 for (const [file, svg] of Object.entries(svgs)) logos[file.slice(8, -4)] = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-for (const [file, png] of Object.entries(pngs)) logos[file.slice(8, -4)] = png;
 
 const props = defineProps({ browser: String });
 const src = computed(() => logos[props.browser] || logos[props.browser?.split('-')[0]]);
