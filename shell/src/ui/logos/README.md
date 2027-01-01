@@ -21,3 +21,7 @@ shows `chrome`'s. A logo is its owner's trademark, shown only to name the browse
 | `waterfox.svg` | Wikimedia Commons, "Waterfox logo 2020 (vectorized).svg", by PRPLWTF | CC BY-SA 4.0 |
 
 Floorp has none on Commons, so its row shows the "another browser" mark.
+
+The licences: MIT, https://opensource.org/license/mit; MPL 2.0, https://www.mozilla.org/MPL/2.0/;
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/. Nothing in the pictures is changed.

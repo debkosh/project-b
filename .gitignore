@@ -8,6 +8,9 @@
 # The shell's pages as the build copies them into Go (core/shellfiles).
 /core/shellfiles/dist/*
 !/core/shellfiles/dist/.keep
+# Chromium's licences, as the build makes them (core/licences).
+/core/licences/chromium/*
+!/core/licences/chromium/.keep
 .DS_Store
 __pycache__/
 # Tools fetched or built for this machine: ChromeDriver.
