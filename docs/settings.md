@@ -201,6 +201,10 @@ them while there are words. Escape empties the field and the page is as it was; 
 anywhere, from the list or a row found, ends the search. Every
 `Row.vue` says whether it matches and counts itself in its section (`search.js`).
 
+This field and the filters of Sites, Passwords, Web features and Open source licences are
+`FilterField.vue`, which finds as the letters come: a phone's keyboard holds the word being typed
+until it ends, and Vue's `v-model` on a plain input waits for that.
+
 ## On a phone
 
 The phone reaches every setting. What makes no sense there stays off it: Tab layout, Keys and

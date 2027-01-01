@@ -6,6 +6,7 @@ import RowMenu from '@/ui/RowMenu.vue';
 import { phone } from '@/phone.js';
 import { siteTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
+import FilterField from '@/ui/FilterField.vue';
 import { find } from '@/ui/filter.js';
 import { growing } from '@/ui/growing.js';
 import { PASSWORD_WHY as WHY } from '@/ui/passwordWhy.js';
@@ -127,7 +128,7 @@ const count = computed(() => (all.value.length === 1 ? '1 saved' : `${all.value.
         <button type="button" class="link" @click="send({ t: 'openHelp', page: 'saved-on-linux' })">Learn more</button>
       </template>
     </p>
-    <input v-if="all.length" v-model="filter" class="text-field filter" type="text" spellcheck="false" placeholder="Search passwords" aria-label="Search passwords" @keydown.esc.stop="filter = ''" />
+    <FilterField v-if="all.length" v-model="filter" class="filter" type="text" placeholder="Search passwords" aria-label="Search passwords" @keydown.esc.stop="filter = ''" />
     <div class="card list">
       <div v-if="state.passwords && all.length === 0" class="row empty">No saved passwords yet. {{ phone ? 'With sync on, the ones on your other devices come here.' : 'Bring them from another browser under Bring your things over.' }}</div>
       <div v-else-if="all.length && rows.length === 0" class="row empty">No saved password matches “{{ filter.trim() }}”</div>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import FilterField from '@/ui/FilterField.vue';
 import { find } from '@/ui/filter.js';
 import { state } from './state.js';
 
@@ -42,11 +43,10 @@ function onFilterEscape(e) {
   <div class="web-features">
     <p class="intro">What sites can do in Project B, the most needed first.</p>
     <section class="filter-section" aria-label="Filter">
-      <input
+      <FilterField
         v-model="filter"
-        class="text-field filter"
+        class="filter"
         type="text"
-        spellcheck="false"
         aria-label="Filter web features"
         placeholder="Filter, such as camera or doesn't work"
         @keydown.esc="onFilterEscape"

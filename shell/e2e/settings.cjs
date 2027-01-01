@@ -1617,6 +1617,13 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await page.getByRole('heading', { name: 'Settings' }).waitFor();
   const phoneSearch = page.getByLabel('Search settings');
   check('on a phone the search field takes no focus, so no keyboard comes up over the list', !(await phoneSearch.evaluate((el) => document.activeElement === el)));
+  // A phone's keyboard holds the word it is on until a space or Enter ends it (FilterField.vue).
+  await phoneSearch.focus();
+  const typing = await phoneContext.newCDPSession(page);
+  await typing.send('Input.imeSetComposition', { text: 'zzzz', selectionStart: 4, selectionEnd: 4 });
+  check('on a phone, search looks for a word the keyboard hasn\'t ended', await until(() => page.getByText('No settings match “zzzz”').isVisible()));
+  await typing.send('Input.insertText', { text: 'zzzz' });
+  await typing.detach();
   await phoneSearch.fill('address bar');
   check('on a phone, search finds what is there', await until(() => page.getByRole('radiogroup', { name: 'Address bar' }).isVisible()) && (await page.getByRole('radiogroup', { name: 'Theme' }).count()) === 0);
   await settle(page);

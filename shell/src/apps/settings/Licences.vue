@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, reactive, ref } from 'vue';
+import FilterField from '@/ui/FilterField.vue';
 import { find } from '@/ui/filter.js';
 import { send, state } from './state.js';
 
@@ -9,8 +10,6 @@ import { send, state } from './state.js';
 // reaches each name.
 if (!state.licences) send({ t: 'licences' });
 
-// The field's words as they are typed: a phone's keyboard keeps a word its own until it ends,
-// and v-model would wait for that.
 const filter = ref('');
 const kept = (list) => find(list || [], (p) => [p.name], filter.value);
 const cards = computed(() =>
@@ -59,14 +58,12 @@ function onFilterEscape(e) {
       <button v-if="state.licences?.chromium.length" type="button" class="link" @click="toChromium">Go to Chromium's parts</button>
     </p>
     <section class="filter-section" aria-label="Filter">
-      <input
-        :value="filter"
-        class="text-field filter"
+      <FilterField
+        v-model="filter"
+        class="filter"
         type="text"
-        spellcheck="false"
         aria-label="Filter open source licences by name"
         placeholder="Filter by name"
-        @input="filter = $event.target.value"
         @keydown.esc="onFilterEscape"
       />
       <span class="said" role="status">{{ said }}</span>

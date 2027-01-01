@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import FilterField from '@/ui/FilterField.vue';
 import { query } from './search.js';
 
 // focus puts the cursor in the field as the page opens, so a person can type what they look
@@ -22,12 +23,10 @@ function onEscape(e) {
 <template>
   <div class="search-box" role="search">
     <svg class="glass" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.75a4.25 4.25 0 1 0 0 8.5a4.25 4.25 0 1 0 0-8.5z" /><path d="M10.25 10.25 13.5 13.5" /></svg>
-    <input
+    <FilterField
       ref="field"
       v-model="query"
-      class="text-field"
       type="search"
-      spellcheck="false"
       aria-label="Search settings"
       placeholder="Search settings"
       @keydown.esc="onEscape"

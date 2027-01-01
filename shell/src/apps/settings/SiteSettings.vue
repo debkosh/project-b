@@ -4,6 +4,7 @@ import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import Segmented from '@/ui/Segmented.vue';
 import { size } from '@/ui/size.js';
+import FilterField from '@/ui/FilterField.vue';
 import { find } from '@/ui/filter.js';
 import { growing } from '@/ui/growing.js';
 import { send, state } from './state.js';
@@ -207,14 +208,13 @@ const uid = useId();
   </section>
   <section v-else aria-label="Site settings">
     <p class="intro">Sites that keep cookies or data, or asked to use your camera, microphone, location or notifications, and what you chose.</p>
-    <input
+    <FilterField
       v-if="state.sites.length > filterAfter"
       v-model="filter"
-      class="text-field filter"
+      class="filter"
       type="search"
       aria-label="Filter sites"
       placeholder="Filter sites"
-      spellcheck="false"
     />
     <div class="card">
       <div v-if="state.sites.length === 0" class="row empty">No site keeps anything or has asked for a permission yet</div>

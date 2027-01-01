@@ -136,6 +136,18 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## Settings on a phone didn't find as you typed, 2027-01-01
+
+- **Seen:** on an emulator, in the code of 0.3.23. Settings' search, and the filters of
+  Sites, Passwords and Web features, did nothing until a space or Enter ended the word.
+- **Cause:** a phone's keyboard holds the word being typed, underlined, as a composition, and
+  Vue's `v-model` on an input takes nothing until a composition ends.
+- **Seam:** any Vue field whose page changes as it is typed in. Svelte's `bind:value` doesn't wait.
+- **Fix:** one field that reads the input itself (`shell/src/ui/FilterField.vue`).
+- **Why it was missed:** the tests filled the field in one go, which makes no composition.
+- **Guard:** `searches_as_typed` and `passwords_on_the_phone` in `tools/drive_android.py`, typing with
+  the phone's own keyboard; `shell/e2e/settings.cjs`, with a composition of its own.
+
 ## A last message went to developer tools whose tab had gone, 2026-12-29
 
 - **Seen:** by the tester, in a build with Chromium's own checks on: the tools' process stopped as
