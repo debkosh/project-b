@@ -4589,6 +4589,43 @@ def licences():
     close_settings()
 
 
+def half_typed(what, field, none):
+    """Types a word nothing has into the field and checks that the page looks for it while the
+    keyboard still holds the word, underlined, with no space or Enter to end it. none tests the
+    text that says nothing matched."""
+    tap(middle(field))
+    time.sleep(1)
+    type_text("zzzz")
+    check("%s looks for a word the keyboard hasn't ended" % what, until(lambda: find("settings", text=none), 8) is not None)
+    shot("half-typed-" + what.lower().replace(" ", "-"))
+    key(62)
+    check("and once a space ends it", until(lambda: find("settings", text=none), 8) is not None)
+
+
+def searches_as_typed():
+    """Settings' searches on a phone, whose keyboard holds the word being typed until it ends
+    (docs/settings.md, "Search"): each finds as the letters come. Passwords' is in
+    passwords_on_the_phone, as it needs a login, and Keyboard isn't on a phone."""
+    kept = profile_json("sites.json")
+    profile_file("sites.json", {**kept, **{"https://s%d.example" % i: {"camera": "allow"} for i in range(9)}})
+    field = lambda: see("settings", kind=FIELD)
+    # Started again for each, as the keyboard covers the toolbar with Close Settings.
+    opened = lambda: (launch(), menu("Settings"))
+    try:
+        opened()
+        see("settings", text=SETTINGS_LIST)
+        half_typed("Settings search", field(), starts("No settings match"))
+        opened()
+        settings_section("Privacy and sites", lambda t: t == "Clear browsing data…" or t == "Block ads")
+        tap(middle(see_named("settings", "Sites")))
+        half_typed("Sites filter", field(), "No site matches")
+        opened()
+        settings_section("Web features", starts("What sites can do in Project B"))
+        half_typed("Web features filter", field(), "No features match")
+    finally:
+        profile_file("sites.json", kept)
+
+
 def home_screen_sites():
     """A site added to the Home screen (docs/web-apps.md, "On Android, in the one window"), by
     the launcher's own icon and real touches: its page alone on screen, Back, its links, another
@@ -6506,6 +6543,11 @@ def passwords_on_the_phone():
         check("its page lists the login sync brought, by its site and username, with no password, and counts it",
               listed is not None and any(username in t for t in said) and "2 saved" in said and not any(password in t for t in said) and any(t.startswith("Sealed for this profile; your sync server can't read them.") and "your screen lock" in t for t in said), said[:60])
         shot("passwords-list")
+        half_typed("Passwords search", see("settings", kind=FIELD), starts("No saved password matches"))
+        for _ in range(5):
+            key(67)
+        key(4)
+        until(lambda: node(starts(site)))
         show = "Show the password for " + site
         tap(middle(see_named("settings", show)))  # does: passwordShow
         check("with no screen lock, Show says to set one", until(lambda: settings_text("Set a screen lock on this device to show passwords"), 20) is not None)
@@ -10877,7 +10919,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, licences, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, documents, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, licences, searches_as_typed, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, our_pages_in_workspaces, long_sheets, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, documents, crash_notice, relaunch_on_the_phone, extensions_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, page_permissions, page_share, page_spelling, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, rename_a_tab, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, typed_actions, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     names = [p.__name__ for p in every + named_only]
